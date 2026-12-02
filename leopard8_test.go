@@ -126,3 +126,67 @@ func TestGFNIMultiplication(t *testing.T) {
 	// NOTE: This test demonstrates the issue - it should be used to verify the fix
 	t.Logf("This test shows GFNI vs AVX2 differences - used for debugging VGF2P8AFFINEQB immediate values")
 }
+
+func TestLeopard8InversionCache(t *testing.T) {
+	const (
+		dataShards   = 16
+		parityShards = 8
+		totalShards  = dataShards + parityShards
+		shardSize    = 4096 // total 96KB >= 64KB so useBits activates when <= 2 shards missing
+	)
+	enc, err := New(dataShards, parityShards, WithLeopardGF(true), WithInversionCache(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	orig := AllocAligned(totalShards, shardSize)
+	for i := range dataShards {
+		fillRandom(orig[i], int64(i+1))
+	}
+	if err := enc.Encode(orig); err != nil {
+		t.Fatal(err)
+	}
+
+	check := func(name string, dataOnly bool, drop ...int) {
+		t.Helper()
+		shards := make([][]byte, totalShards)
+		for i := range orig {
+			shards[i] = append([]byte(nil), orig[i]...)
+		}
+		for _, idx := range drop {
+			shards[idx] = nil
+		}
+		var err error
+		if dataOnly {
+			err = enc.ReconstructData(shards)
+		} else {
+			err = enc.Reconstruct(shards)
+		}
+		if err != nil {
+			t.Fatalf("%s: unexpected error: %v", name, err)
+		}
+		limit := totalShards
+		if dataOnly {
+			limit = dataShards
+		}
+		for i := range limit {
+			if !bytes.Equal(shards[i], orig[i]) {
+				t.Errorf("%s: shard %d mismatch", name, i)
+			}
+		}
+	}
+
+	// Single shard then adjacent pair (useBits=true): prepare() must not corrupt cache key.
+	check("single-reconstruct", false, 0)
+	check("pair-reconstruct", false, 0, 1)
+
+	// ReconstructData with different missing parity shards must not share cache entries.
+	check("reconstruct-data-parity-a", true, 2, 16, 17)
+	check("reconstruct-data-parity-b", true, 2, 18, 19)
+
+	// Reconstruct must not collide with or be poisoned by prior ReconstructData entries.
+	check("reconstruct-after-data-diff-parity", false, 2)
+	check("reconstruct-data-sparse", true, 4, 16)
+	check("reconstruct-same-mask-after-data-sparse", false, 4, 16)
+	check("reconstruct-data-sparse-diff-parity", true, 4, 17)
+}
