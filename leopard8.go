@@ -12,7 +12,6 @@ package reedsolomon
 
 import (
 	"bytes"
-	"encoding/binary"
 	"io"
 	"math/bits"
 	"sync"
@@ -25,17 +24,10 @@ type leopardFF8 struct {
 	totalShards  int // Total number of shards. Calculated, and should not be modified.
 
 	workAlloc   WorkAllocator
-	inversion   map[[inversion8Bytes]byte]leopardGF8cache
+	inversion   map[[kWords8]uint64][order8]ffe8
 	inversionMu sync.Mutex
 
 	o options
-}
-
-const inversion8Bytes = 256 / 8
-
-type leopardGF8cache struct {
-	errorLocs [256]ffe8
-	bits      *errorBitfield8
 }
 
 // newFF8 is like New, but for the 8-bit "leopard" implementation.
@@ -64,7 +56,7 @@ func newFF8(dataShards, parityShards int, opt options) (*leopardFF8, error) {
 	if opt.inversionCache && (r.totalShards <= 64 || opt.forcedInversionCache) {
 		// Inversion cache is relatively ineffective for big shard counts and takes up potentially lots of memory
 		// r.totalShards is not covering the space, but an estimate.
-		r.inversion = make(map[[inversion8Bytes]byte]leopardGF8cache, r.totalShards)
+		r.inversion = make(map[[kWords8]uint64][order8]ffe8, r.totalShards)
 	}
 	return r, nil
 }
@@ -445,10 +437,12 @@ func (r *leopardFF8) reconstruct(shards [][]byte, recoverAll bool) error {
 
 	// Fill in error locations.
 	var errorBits errorBitfield8
+	var cacheID [kWords8]uint64
 	var errLocs [order8]ffe8
 	for i := 0; i < r.parityShards; i++ {
 		if len(shards[i+r.dataShards]) == 0 {
 			errLocs[i] = 1
+			cacheID[(i/64)&3] |= uint64(1) << (i & 63)
 			if LEO_ERROR_BITFIELD_OPT && recoverAll {
 				errorBits.set(i)
 			}
@@ -463,37 +457,29 @@ func (r *leopardFF8) reconstruct(shards [][]byte, recoverAll bool) error {
 	for i := 0; i < r.dataShards; i++ {
 		if len(shards[i]) == 0 {
 			errLocs[i+m] = 1
+			cacheID[((i+m)/64)&3] |= uint64(1) << ((i + m) & 63)
 			if LEO_ERROR_BITFIELD_OPT {
 				errorBits.set(i + m)
 			}
 		}
 	}
 
+	if LEO_ERROR_BITFIELD_OPT && useBits {
+		errorBits.prepare()
+	}
+
 	var gotInversion bool
-	if LEO_ERROR_BITFIELD_OPT && r.inversion != nil {
-		cacheID := errorBits.cacheID()
+	if r.inversion != nil {
 		r.inversionMu.Lock()
-		if inv, ok := r.inversion[cacheID]; ok {
-			r.inversionMu.Unlock()
-			errLocs = inv.errorLocs
-			if inv.bits != nil && useBits {
-				errorBits = *inv.bits
-				useBits = true
-			} else {
-				useBits = false
-			}
-			gotInversion = true
-		} else {
-			r.inversionMu.Unlock()
+		var inv [order8]ffe8
+		inv, gotInversion = r.inversion[cacheID]
+		r.inversionMu.Unlock()
+		if gotInversion {
+			errLocs = inv
 		}
 	}
 
 	if !gotInversion {
-		// No inversion...
-		if LEO_ERROR_BITFIELD_OPT && useBits {
-			errorBits.prepare()
-		}
-
 		// Evaluate error locator polynomial8
 		fwht8(&errLocs, m+r.dataShards)
 
@@ -504,17 +490,8 @@ func (r *leopardFF8) reconstruct(shards [][]byte, recoverAll bool) error {
 		fwht8(&errLocs, order8)
 
 		if r.inversion != nil {
-			c := leopardGF8cache{
-				errorLocs: errLocs,
-			}
-			if useBits {
-				// Heap alloc
-				var x errorBitfield8
-				x = errorBits
-				c.bits = &x
-			}
 			r.inversionMu.Lock()
-			r.inversion[errorBits.cacheID()] = c
+			r.inversion[cacheID] = errLocs
 			r.inversionMu.Unlock()
 		}
 	}
@@ -1183,15 +1160,6 @@ type errorBitfield8 struct {
 
 func (e *errorBitfield8) set(i int) {
 	e.Words[0][(i/64)&3] |= uint64(1) << (i & 63)
-}
-
-func (e *errorBitfield8) cacheID() [inversion8Bytes]byte {
-	var res [inversion8Bytes]byte
-	binary.LittleEndian.PutUint64(res[0:8], e.Words[0][0])
-	binary.LittleEndian.PutUint64(res[8:16], e.Words[0][1])
-	binary.LittleEndian.PutUint64(res[16:24], e.Words[0][2])
-	binary.LittleEndian.PutUint64(res[24:32], e.Words[0][3])
-	return res
 }
 
 func (e *errorBitfield8) isNeeded(mipLevel, bit int) bool {
