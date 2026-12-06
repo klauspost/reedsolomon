@@ -120,7 +120,10 @@ func withSHA3(enabled bool) Option {
 }
 
 func init() {
-	goldenArchVariants = append(goldenArchVariants, goldenVariant{"noSHA3", []Option{withSHA3(false)}})
+	goldenArchVariants = append(goldenArchVariants,
+		goldenVariant{"noNEON", []Option{WithNEON(false)}},
+		goldenVariant{"noSHA3", []Option{withSHA3(false)}},
+	)
 }
 
 type gf16Kernel struct {

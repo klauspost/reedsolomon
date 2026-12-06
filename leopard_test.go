@@ -231,8 +231,7 @@ func goldenShards(data, parity, size int, dirty bool) [][]byte {
 	return shards
 }
 
-func goldenDigest(t *testing.T, shards [][]byte, data int) string {
-	t.Helper()
+func goldenDigest(shards [][]byte, data int) string {
 	h := sha256.New()
 	for _, s := range shards[data:] {
 		h.Write(s)
@@ -241,11 +240,7 @@ func goldenDigest(t *testing.T, shards [][]byte, data int) string {
 }
 
 func TestLeopardGF16Golden(t *testing.T) {
-	variants := []goldenVariant{
-		{"default", nil},
-		{"noNEON", []Option{WithNEON(false)}},
-	}
-	variants = append(variants, goldenArchVariants...)
+	variants := append([]goldenVariant{{"default", nil}}, goldenArchVariants...)
 	for _, sh := range goldenShapes {
 		if testing.Short() && (sh.data+sh.parity)*sh.size > 16<<20 {
 			// The two shapes of 16384 shards take seconds a variant.
@@ -261,7 +256,7 @@ func TestLeopardGF16Golden(t *testing.T) {
 				if err := enc.Encode(shards); err != nil {
 					t.Fatal(err)
 				}
-				got := goldenDigest(t, shards, sh.data)
+				got := goldenDigest(shards, sh.data)
 				if got != sh.digest {
 					t.Errorf("%d+%d size=%d %s dirty=%v: digest %s, want %s", sh.data, sh.parity, sh.size, v.name, dirty, got, sh.digest)
 				}

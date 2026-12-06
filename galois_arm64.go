@@ -38,8 +38,8 @@ func mulgf16XorNEON3(x, y []byte, table *[128]uint8)
 func mulgf16NEON3(x, y []byte, table *[128]uint8)
 
 // leopardNEON reports whether the GF(2^16) NEON kernels can be used. They
-// consume whole 64-byte blocks; callers pass the remainder to the reference
-// code, which handles the same block granularity.
+// consume whole 64-byte blocks; shards, chunks and LowLevel inputs are
+// multiples of 64 bytes.
 func leopardNEON(o *options) bool {
 	return o.useNEON && multiply256LUT != nil
 }
@@ -138,10 +138,7 @@ func fftDIT2(x, y []byte, log_m ffe, o *options) {
 		} else {
 			fftDIT2NEON(x[:done], y[:done], &multiply256LUT[log_m])
 		}
-		if done == len(x) {
-			return
-		}
-		x, y = x[done:], y[done:]
+		return
 	}
 	// Reference version:
 	refMulAdd(x, y, log_m)
@@ -169,10 +166,7 @@ func ifftDIT2(x, y []byte, log_m ffe, o *options) {
 		} else {
 			ifftDIT2NEON(x[:done], y[:done], &multiply256LUT[log_m])
 		}
-		if done == len(x) {
-			return
-		}
-		x, y = x[done:], y[done:]
+		return
 	}
 	// 64 byte aligned, always full.
 	xorSliceNEON(x, y)
@@ -199,10 +193,7 @@ func mulgf16(x, y []byte, log_m ffe, o *options) {
 		} else {
 			mulgf16NEON(x[:done], y[:done], &multiply256LUT[log_m])
 		}
-		if done == len(x) {
-			return
-		}
-		x, y = x[done:], y[done:]
+		return
 	}
 	refMul(x, y, log_m)
 }
@@ -238,10 +229,7 @@ func mulgf16Xor(x, y []byte, log_m ffe, o *options) {
 		} else {
 			mulgf16XorNEON(x[:done], y[:done], &multiply256LUT[log_m])
 		}
-		if done == len(x) {
-			return
-		}
-		x, y = x[done:], y[done:]
+		return
 	}
 	refMulAdd(x, y, log_m)
 }
