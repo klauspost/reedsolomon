@@ -1,4 +1,4 @@
-//go:build (!amd64 || noasm || appengine || gccgo) && (!arm64 || noasm || appengine || gccgo || nopshufb) && (!ppc64le || noasm || appengine || gccgo || nopshufb)
+//go:build (!amd64 || noasm || appengine || gccgo || nogen) && (!arm64 || noasm || appengine || gccgo || nopshufb) && (!ppc64le || noasm || appengine || gccgo || nopshufb)
 
 // Copyright 2015, Klaus Post, see LICENSE for details.
 
@@ -132,4 +132,33 @@ func mulgf16Xor(x, y []byte, log_m ffe, o *options) {
 
 func mulgf8(x, y []byte, log_m ffe8, o *options) {
 	refMul8(x, y, log_m)
+}
+
+func chMulSlice(dst, src []byte, t *chTwiddle, _ *options) {
+	chMulRef(dst, src, t)
+}
+
+func chMulAddSlice(dst, src []byte, t *chTwiddle, _ *options) {
+	chMulAddRef(dst, src, t)
+}
+
+func chFFT2(s *chSlab, row, half int, t *chTwiddle, _ *options) {
+	chFFT2Ref(s, row, half, t)
+}
+
+func chIFFT2(s *chSlab, row, half int, t *chTwiddle, _ *options) {
+	chIFFT2Ref(s, row, half, t)
+}
+
+func chFFT4(s *chSlab, row, q int, a, b, c *chTwiddle, _ *options) {
+	chFFT4Ref(s, row, q, a, b, c)
+}
+
+func chIFFT4(s *chSlab, row, q int, a, b, c *chTwiddle, _ *options) {
+	chIFFT4Ref(s, row, q, a, b, c)
+}
+
+// chFusedFor returns nil: there are no fused cheetah kernels for this build.
+func chFusedFor(*options) *chFusedTable {
+	return nil
 }

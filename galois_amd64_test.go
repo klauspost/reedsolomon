@@ -1,4 +1,4 @@
-//go:build !noasm && !appengine && !gccgo && !nopshufb
+//go:build !noasm && !appengine && !gccgo && !nopshufb && !nogen
 
 // Copyright 2015, Klaus Post, see LICENSE for details.
 

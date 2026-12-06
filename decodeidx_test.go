@@ -519,6 +519,7 @@ func TestDecodeIdx_AllOptions(t *testing.T) {
 		testOptions(),
 		testOptions(WithLeopardGF(true)),
 		testOptions(WithLeopardGF16(true)),
+		testOptions(WithCheetah(CheetahTowerLCH)),
 		testOptions(WithJerasureMatrix()),
 		testOptions(WithCauchyMatrix()),
 		testOptions(WithFastOneParityMatrix()),

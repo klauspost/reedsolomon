@@ -67,6 +67,7 @@ var codecDefinitions = map[string]struct {
 	"leopard":     {Description: "Progressive Leopard-RS encoding, automatic choose 8 or 16 bits", MaxKM: 65536, Opts: []reedsolomon.Option{reedsolomon.WithLeopardGF(true)}},
 	"leopard8":    {Description: "Progressive Leopard-RS encoding, 8 bits", MaxKM: 256, Opts: []reedsolomon.Option{reedsolomon.WithLeopardGF(true)}},
 	"leopard16":   {Description: "Progressive Leopard-RS encoding, 16 bits", MaxKM: 65536, Opts: []reedsolomon.Option{reedsolomon.WithLeopardGF16(true)}},
+	"cheetah":     {Description: "Cheetah-RS Tower-LCH encoding, 16 bits", MaxKM: 65536, Opts: []reedsolomon.Option{reedsolomon.WithCheetah(reedsolomon.CheetahTowerLCH)}},
 }
 
 func main() {

@@ -113,3 +113,500 @@ TEXT ·getVectorLength(SB), NOSPLIT, $0
     MOVD R2, vl+0(FP)
     MOVD R3, pl+8(FP)
     RET
+
+// NEON kernels for the Cheetah-RS Tower-LCH codec, see cheetah.go and _gen/cheetah.go.
+// A 64-byte block is four vectors: the low byte plane in the first two, the high plane in the
+// last two. Twiddles are packed as k0 | k1<<8 | k2<<16; each byte selects a 32-byte entry
+// [low nibble products | high nibble products] in the table passed as tbl.
+//
+// V31 holds the 0x0f mask, V22/V23 the tables of the current constant, V16-V21 are scratch.
+// Lengths are non-zero multiples of 64, checked by the callers.
+
+#define SETMASK \
+	MOVD $0x0f, R9         \
+	VMOV R9, V31.B[0]      \
+	VDUP V31.B[0], V31.B16
+
+// TBLADDR sets rd to the table entry of the byte of w at bit offset lsb. R8 holds tbl.
+#define TBLADDR(w, lsb, rd) \
+	UBFX lsb, w, $8, rd \
+	ADD  rd<<5, R8, rd
+
+#define TABLES(r) \
+	VLD1 (r), [V22.B16, V23.B16]
+
+	// GFMUL2 sets (o0, o1) = (x0, x1) times the constant in V22/V23.
+#define GFMUL2(x0, x1, o0, o1) \
+	VUSHR $4, x0.B16, V20.B16         \
+	VUSHR $4, x1.B16, V21.B16         \
+	VAND  V31.B16, x0.B16, o0.B16     \
+	VAND  V31.B16, x1.B16, o1.B16     \
+	VTBL  o0.B16, [V22.B16], o0.B16   \
+	VTBL  o1.B16, [V22.B16], o1.B16   \
+	VTBL  V20.B16, [V23.B16], V20.B16 \
+	VTBL  V21.B16, [V23.B16], V21.B16 \
+	VEOR  V20.B16, o0.B16, o0.B16     \
+	VEOR  V21.B16, o1.B16, o1.B16
+
+// XOR4 sets d ^= a.
+#define XOR4(a0, a1, a2, a3, d0, d1, d2, d3) \
+	VEOR a0.B16, d0.B16, d0.B16 \
+	VEOR a1.B16, d1.B16, d1.B16 \
+	VEOR a2.B16, d2.B16, d2.B16 \
+	VEOR a3.B16, d3.B16, d3.B16
+
+// MULADDS sets x ^= k·y for a subfield twiddle with its table at r.
+#define MULADDS(r, y0, y1, y2, y3, x0, x1, x2, x3) \
+	TABLES(r)                    \
+	GFMUL2(y0, y1, V18, V19)     \
+	VEOR V18.B16, x0.B16, x0.B16 \
+	VEOR V19.B16, x1.B16, x1.B16 \
+	GFMUL2(y2, y3, V18, V19)     \
+	VEOR V18.B16, x2.B16, x2.B16 \
+	VEOR V19.B16, x3.B16, x3.B16
+
+// MULADDG sets x ^= w·y for a general twiddle with the tables of k0, k1, k2 at r0, r1, r2:
+// lo ^= y_lo·k0 ^ y_hi·k1, hi ^= y_lo·k0 ^ (y_lo^y_hi)·k2.
+#define MULADDG(r0, r1, r2, y0, y1, y2, y3, x0, x1, x2, x3) \
+	VEOR y2.B16, y0.B16, V16.B16             \
+	VEOR y3.B16, y1.B16, V17.B16             \
+	TABLES(r0)                               \
+	GFMUL2(y0, y1, V18, V19)                 \
+	XOR4(V18, V19, V18, V19, x0, x1, x2, x3) \
+	TABLES(r1)                               \
+	GFMUL2(y2, y3, V18, V19)                 \
+	VEOR V18.B16, x0.B16, x0.B16             \
+	VEOR V19.B16, x1.B16, x1.B16             \
+	TABLES(r2)                               \
+	GFMUL2(V16, V17, V18, V19)               \
+	VEOR V18.B16, x2.B16, x2.B16             \
+	VEOR V19.B16, x3.B16, x3.B16
+
+// Butterflies: FFT2 x ^= w·y; y ^= x. IFFT2 y ^= x; x ^= w·y. Z is the zero twiddle.
+#define FFT2S(r, x0, x1, x2, x3, y0, y1, y2, y3) \
+	MULADDS(r, y0, y1, y2, y3, x0, x1, x2, x3) \
+	XOR4(x0, x1, x2, x3, y0, y1, y2, y3)
+
+#define FFT2G(r0, r1, r2, x0, x1, x2, x3, y0, y1, y2, y3) \
+	MULADDG(r0, r1, r2, y0, y1, y2, y3, x0, x1, x2, x3) \
+	XOR4(x0, x1, x2, x3, y0, y1, y2, y3)
+
+#define FFT2Z(x0, x1, x2, x3, y0, y1, y2, y3) \
+XOR4(x0, x1, x2, x3, y0, y1, y2, y3)
+
+#define IFFT2S(r, x0, x1, x2, x3, y0, y1, y2, y3) \
+	XOR4(x0, x1, x2, x3, y0, y1, y2, y3)       \
+	MULADDS(r, y0, y1, y2, y3, x0, x1, x2, x3)
+
+#define IFFT2G(r0, r1, r2, x0, x1, x2, x3, y0, y1, y2, y3) \
+	XOR4(x0, x1, x2, x3, y0, y1, y2, y3)                \
+	MULADDG(r0, r1, r2, y0, y1, y2, y3, x0, x1, x2, x3)
+
+#define IFFT2Z(x0, x1, x2, x3, y0, y1, y2, y3) \
+XOR4(x0, x1, x2, x3, y0, y1, y2, y3)
+
+#define LOAD4(r, v0, v1, v2, v3) \
+	VLD1 (r), [v0.B16, v1.B16, v2.B16, v3.B16]
+
+#define STORE4P(r, v0, v1, v2, v3) \
+	VST1.P [v0.B16, v1.B16, v2.B16, v3.B16], 64(r)
+
+	// Twiddle setup: S uses one table address, G three.
+#define SETUPS(w, r) \
+TBLADDR(w, $0, r)
+
+#define SETUPG(w, r0, r1, r2) \
+	TBLADDR(w, $0, r0)  \
+	TBLADDR(w, $8, r1)  \
+	TBLADDR(w, $16, r2)
+
+// func chMul_neon_s(dst []byte, src []byte, t uint32, tbl *[256][32]uint8)
+TEXT ·chMul_neon_s(SB), NOSPLIT, $0-64
+	MOVD  dst_base+0(FP), R0
+	MOVD  src_base+24(FP), R1
+	MOVD  src_len+32(FP), R2
+	MOVWU t+48(FP), R3
+	MOVD  tbl+56(FP), R8
+	SETMASK
+	SETUPS(R3, R4)
+	TABLES(R4)
+
+mul_s_loop:
+	VLD1.P 64(R1), [V0.B16, V1.B16, V2.B16, V3.B16]
+	GFMUL2(V0, V1, V4, V5)
+	GFMUL2(V2, V3, V6, V7)
+	STORE4P(R0, V4, V5, V6, V7)
+	SUBS   $64, R2
+	BNE    mul_s_loop
+	RET
+
+// func chMul_neon_g(dst []byte, src []byte, t uint32, tbl *[256][32]uint8)
+TEXT ·chMul_neon_g(SB), NOSPLIT, $0-64
+	MOVD  dst_base+0(FP), R0
+	MOVD  src_base+24(FP), R1
+	MOVD  src_len+32(FP), R2
+	MOVWU t+48(FP), R3
+	MOVD  tbl+56(FP), R8
+	SETMASK
+	SETUPG(R3, R4, R5, R6)
+
+mul_g_loop:
+	VLD1.P 64(R1), [V0.B16, V1.B16, V2.B16, V3.B16]
+	VEOR   V2.B16, V0.B16, V16.B16
+	VEOR   V3.B16, V1.B16, V17.B16
+	TABLES(R4)
+	GFMUL2(V0, V1, V4, V5)
+	VORR   V4.B16, V4.B16, V6.B16
+	VORR   V5.B16, V5.B16, V7.B16
+	TABLES(R5)
+	GFMUL2(V2, V3, V18, V19)
+	VEOR   V18.B16, V4.B16, V4.B16
+	VEOR   V19.B16, V5.B16, V5.B16
+	TABLES(R6)
+	GFMUL2(V16, V17, V18, V19)
+	VEOR   V18.B16, V6.B16, V6.B16
+	VEOR   V19.B16, V7.B16, V7.B16
+	STORE4P(R0, V4, V5, V6, V7)
+	SUBS   $64, R2
+	BNE    mul_g_loop
+	RET
+
+// func chMulAdd_neon_s(dst []byte, src []byte, t uint32, tbl *[256][32]uint8)
+TEXT ·chMulAdd_neon_s(SB), NOSPLIT, $0-64
+	MOVD  dst_base+0(FP), R0
+	MOVD  src_base+24(FP), R1
+	MOVD  src_len+32(FP), R2
+	MOVWU t+48(FP), R3
+	MOVD  tbl+56(FP), R8
+	SETMASK
+	SETUPS(R3, R4)
+
+muladd_s_loop:
+	VLD1.P 64(R1), [V0.B16, V1.B16, V2.B16, V3.B16]
+	LOAD4(R0, V4, V5, V6, V7)
+	MULADDS(R4, V0, V1, V2, V3, V4, V5, V6, V7)
+	STORE4P(R0, V4, V5, V6, V7)
+	SUBS   $64, R2
+	BNE    muladd_s_loop
+	RET
+
+// func chMulAdd_neon_g(dst []byte, src []byte, t uint32, tbl *[256][32]uint8)
+TEXT ·chMulAdd_neon_g(SB), NOSPLIT, $0-64
+	MOVD  dst_base+0(FP), R0
+	MOVD  src_base+24(FP), R1
+	MOVD  src_len+32(FP), R2
+	MOVWU t+48(FP), R3
+	MOVD  tbl+56(FP), R8
+	SETMASK
+	SETUPG(R3, R4, R5, R6)
+
+muladd_g_loop:
+	VLD1.P 64(R1), [V0.B16, V1.B16, V2.B16, V3.B16]
+	LOAD4(R0, V4, V5, V6, V7)
+	MULADDG(R4, R5, R6, V0, V1, V2, V3, V4, V5, V6, V7)
+	STORE4P(R0, V4, V5, V6, V7)
+	SUBS   $64, R2
+	BNE    muladd_g_loop
+	RET
+
+// Radix-2 kernels: x = buf[:dist], y = buf[dist:2*dist].
+
+// func chFFT2_neon_s(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+TEXT ·chFFT2_neon_s(SB), NOSPLIT, $0-48
+	MOVD  buf_base+0(FP), R0
+	MOVD  dist+24(FP), R2
+	ADD   R2, R0, R1
+	MOVWU t+32(FP), R3
+	MOVD  tbl+40(FP), R8
+	SETMASK
+	SETUPS(R3, R4)
+
+fft2_s_loop:
+	LOAD4(R0, V0, V1, V2, V3)
+	LOAD4(R1, V4, V5, V6, V7)
+	FFT2S(R4, V0, V1, V2, V3, V4, V5, V6, V7)
+	STORE4P(R0, V0, V1, V2, V3)
+	STORE4P(R1, V4, V5, V6, V7)
+	SUBS $64, R2
+	BNE  fft2_s_loop
+	RET
+
+// func chFFT2_neon_g(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+TEXT ·chFFT2_neon_g(SB), NOSPLIT, $0-48
+	MOVD  buf_base+0(FP), R0
+	MOVD  dist+24(FP), R2
+	ADD   R2, R0, R1
+	MOVWU t+32(FP), R3
+	MOVD  tbl+40(FP), R8
+	SETMASK
+	SETUPG(R3, R4, R5, R6)
+
+fft2_g_loop:
+	LOAD4(R0, V0, V1, V2, V3)
+	LOAD4(R1, V4, V5, V6, V7)
+	FFT2G(R4, R5, R6, V0, V1, V2, V3, V4, V5, V6, V7)
+	STORE4P(R0, V0, V1, V2, V3)
+	STORE4P(R1, V4, V5, V6, V7)
+	SUBS $64, R2
+	BNE  fft2_g_loop
+	RET
+
+// func chIFFT2_neon_s(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+TEXT ·chIFFT2_neon_s(SB), NOSPLIT, $0-48
+	MOVD  buf_base+0(FP), R0
+	MOVD  dist+24(FP), R2
+	ADD   R2, R0, R1
+	MOVWU t+32(FP), R3
+	MOVD  tbl+40(FP), R8
+	SETMASK
+	SETUPS(R3, R4)
+
+ifft2_s_loop:
+	LOAD4(R0, V0, V1, V2, V3)
+	LOAD4(R1, V4, V5, V6, V7)
+	IFFT2S(R4, V0, V1, V2, V3, V4, V5, V6, V7)
+	STORE4P(R0, V0, V1, V2, V3)
+	STORE4P(R1, V4, V5, V6, V7)
+	SUBS $64, R2
+	BNE  ifft2_s_loop
+	RET
+
+// func chIFFT2_neon_g(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+TEXT ·chIFFT2_neon_g(SB), NOSPLIT, $0-48
+	MOVD  buf_base+0(FP), R0
+	MOVD  dist+24(FP), R2
+	ADD   R2, R0, R1
+	MOVWU t+32(FP), R3
+	MOVD  tbl+40(FP), R8
+	SETMASK
+	SETUPG(R3, R4, R5, R6)
+
+ifft2_g_loop:
+	LOAD4(R0, V0, V1, V2, V3)
+	LOAD4(R1, V4, V5, V6, V7)
+	IFFT2G(R4, R5, R6, V0, V1, V2, V3, V4, V5, V6, V7)
+	STORE4P(R0, V0, V1, V2, V3)
+	STORE4P(R1, V4, V5, V6, V7)
+	SUBS $64, R2
+	BNE  ifft2_g_loop
+	RET
+
+// Radix-4 kernels on four dist-byte regions: a joins (0,2) and (1,3), b joins (0,1), c joins (2,3).
+// Rows are in V0-V3, V4-V7, V8-V11, V12-V15. Table addresses: a R10-R12, b R13-R15, c R16,R17,R19.
+
+#define FFT4LOAD \
+	LOAD4(R0, V0, V1, V2, V3)     \
+	LOAD4(R1, V4, V5, V6, V7)     \
+	LOAD4(R2, V8, V9, V10, V11)   \
+	LOAD4(R3, V12, V13, V14, V15)
+
+#define FFT4STORE \
+	STORE4P(R0, V0, V1, V2, V3)     \
+	STORE4P(R1, V4, V5, V6, V7)     \
+	STORE4P(R2, V8, V9, V10, V11)   \
+	STORE4P(R3, V12, V13, V14, V15) \
+	SUBS $64, R5
+
+// func chFFT4_neon_sss(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+TEXT ·chFFT4_neon_sss(SB), NOSPLIT, $0-56
+	MOVD  buf_base+0(FP), R0
+	MOVD  dist+24(FP), R5
+	ADD   R5, R0, R1
+	ADD   R5, R1, R2
+	ADD   R5, R2, R3
+	MOVWU a+32(FP), R20
+	MOVWU b+36(FP), R21
+	MOVWU c+40(FP), R22
+	MOVD  tbl+48(FP), R8
+	SETMASK
+	SETUPS(R20, R10)
+	SETUPS(R21, R13)
+	SETUPS(R22, R16)
+
+fft4_sss_loop:
+	FFT4LOAD
+	FFT2S(R10, V0, V1, V2, V3, V8, V9, V10, V11)
+	FFT2S(R10, V4, V5, V6, V7, V12, V13, V14, V15)
+	FFT2S(R13, V0, V1, V2, V3, V4, V5, V6, V7)
+	FFT2S(R16, V8, V9, V10, V11, V12, V13, V14, V15)
+	FFT4STORE
+	BNE fft4_sss_loop
+	RET
+
+// func chFFT4_neon_sgg(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+TEXT ·chFFT4_neon_sgg(SB), NOSPLIT, $0-56
+	MOVD  buf_base+0(FP), R0
+	MOVD  dist+24(FP), R5
+	ADD   R5, R0, R1
+	ADD   R5, R1, R2
+	ADD   R5, R2, R3
+	MOVWU a+32(FP), R20
+	MOVWU b+36(FP), R21
+	MOVWU c+40(FP), R22
+	MOVD  tbl+48(FP), R8
+	SETMASK
+	SETUPS(R20, R10)
+	SETUPG(R21, R13, R14, R15)
+	SETUPG(R22, R16, R17, R19)
+
+fft4_sgg_loop:
+	FFT4LOAD
+	FFT2S(R10, V0, V1, V2, V3, V8, V9, V10, V11)
+	FFT2S(R10, V4, V5, V6, V7, V12, V13, V14, V15)
+	FFT2G(R13, R14, R15, V0, V1, V2, V3, V4, V5, V6, V7)
+	FFT2G(R16, R17, R19, V8, V9, V10, V11, V12, V13, V14, V15)
+	FFT4STORE
+	BNE fft4_sgg_loop
+	RET
+
+// func chFFT4_neon_ggg(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+TEXT ·chFFT4_neon_ggg(SB), NOSPLIT, $0-56
+	MOVD  buf_base+0(FP), R0
+	MOVD  dist+24(FP), R5
+	ADD   R5, R0, R1
+	ADD   R5, R1, R2
+	ADD   R5, R2, R3
+	MOVWU a+32(FP), R20
+	MOVWU b+36(FP), R21
+	MOVWU c+40(FP), R22
+	MOVD  tbl+48(FP), R8
+	SETMASK
+	SETUPG(R20, R10, R11, R12)
+	SETUPG(R21, R13, R14, R15)
+	SETUPG(R22, R16, R17, R19)
+
+fft4_ggg_loop:
+	FFT4LOAD
+	FFT2G(R10, R11, R12, V0, V1, V2, V3, V8, V9, V10, V11)
+	FFT2G(R10, R11, R12, V4, V5, V6, V7, V12, V13, V14, V15)
+	FFT2G(R13, R14, R15, V0, V1, V2, V3, V4, V5, V6, V7)
+	FFT2G(R16, R17, R19, V8, V9, V10, V11, V12, V13, V14, V15)
+	FFT4STORE
+	BNE fft4_ggg_loop
+	RET
+
+// func chFFT4_neon_zzs(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+TEXT ·chFFT4_neon_zzs(SB), NOSPLIT, $0-56
+	MOVD  buf_base+0(FP), R0
+	MOVD  dist+24(FP), R5
+	ADD   R5, R0, R1
+	ADD   R5, R1, R2
+	ADD   R5, R2, R3
+	MOVWU a+32(FP), R20
+	MOVWU b+36(FP), R21
+	MOVWU c+40(FP), R22
+	MOVD  tbl+48(FP), R8
+	SETMASK
+	SETUPS(R22, R16)
+
+fft4_zzs_loop:
+	FFT4LOAD
+	FFT2Z(V0, V1, V2, V3, V8, V9, V10, V11)
+	FFT2Z(V4, V5, V6, V7, V12, V13, V14, V15)
+	FFT2Z(V0, V1, V2, V3, V4, V5, V6, V7)
+	FFT2S(R16, V8, V9, V10, V11, V12, V13, V14, V15)
+	FFT4STORE
+	BNE fft4_zzs_loop
+	RET
+
+// func chIFFT4_neon_sss(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+TEXT ·chIFFT4_neon_sss(SB), NOSPLIT, $0-56
+	MOVD  buf_base+0(FP), R0
+	MOVD  dist+24(FP), R5
+	ADD   R5, R0, R1
+	ADD   R5, R1, R2
+	ADD   R5, R2, R3
+	MOVWU a+32(FP), R20
+	MOVWU b+36(FP), R21
+	MOVWU c+40(FP), R22
+	MOVD  tbl+48(FP), R8
+	SETMASK
+	SETUPS(R20, R10)
+	SETUPS(R21, R13)
+	SETUPS(R22, R16)
+
+ifft4_sss_loop:
+	FFT4LOAD
+	IFFT2S(R13, V0, V1, V2, V3, V4, V5, V6, V7)
+	IFFT2S(R16, V8, V9, V10, V11, V12, V13, V14, V15)
+	IFFT2S(R10, V0, V1, V2, V3, V8, V9, V10, V11)
+	IFFT2S(R10, V4, V5, V6, V7, V12, V13, V14, V15)
+	FFT4STORE
+	BNE ifft4_sss_loop
+	RET
+
+// func chIFFT4_neon_sgg(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+TEXT ·chIFFT4_neon_sgg(SB), NOSPLIT, $0-56
+	MOVD  buf_base+0(FP), R0
+	MOVD  dist+24(FP), R5
+	ADD   R5, R0, R1
+	ADD   R5, R1, R2
+	ADD   R5, R2, R3
+	MOVWU a+32(FP), R20
+	MOVWU b+36(FP), R21
+	MOVWU c+40(FP), R22
+	MOVD  tbl+48(FP), R8
+	SETMASK
+	SETUPS(R20, R10)
+	SETUPG(R21, R13, R14, R15)
+	SETUPG(R22, R16, R17, R19)
+
+ifft4_sgg_loop:
+	FFT4LOAD
+	IFFT2G(R13, R14, R15, V0, V1, V2, V3, V4, V5, V6, V7)
+	IFFT2G(R16, R17, R19, V8, V9, V10, V11, V12, V13, V14, V15)
+	IFFT2S(R10, V0, V1, V2, V3, V8, V9, V10, V11)
+	IFFT2S(R10, V4, V5, V6, V7, V12, V13, V14, V15)
+	FFT4STORE
+	BNE ifft4_sgg_loop
+	RET
+
+// func chIFFT4_neon_ggg(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+TEXT ·chIFFT4_neon_ggg(SB), NOSPLIT, $0-56
+	MOVD  buf_base+0(FP), R0
+	MOVD  dist+24(FP), R5
+	ADD   R5, R0, R1
+	ADD   R5, R1, R2
+	ADD   R5, R2, R3
+	MOVWU a+32(FP), R20
+	MOVWU b+36(FP), R21
+	MOVWU c+40(FP), R22
+	MOVD  tbl+48(FP), R8
+	SETMASK
+	SETUPG(R20, R10, R11, R12)
+	SETUPG(R21, R13, R14, R15)
+	SETUPG(R22, R16, R17, R19)
+
+ifft4_ggg_loop:
+	FFT4LOAD
+	IFFT2G(R13, R14, R15, V0, V1, V2, V3, V4, V5, V6, V7)
+	IFFT2G(R16, R17, R19, V8, V9, V10, V11, V12, V13, V14, V15)
+	IFFT2G(R10, R11, R12, V0, V1, V2, V3, V8, V9, V10, V11)
+	IFFT2G(R10, R11, R12, V4, V5, V6, V7, V12, V13, V14, V15)
+	FFT4STORE
+	BNE ifft4_ggg_loop
+	RET
+
+// func chIFFT4_neon_zzs(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+TEXT ·chIFFT4_neon_zzs(SB), NOSPLIT, $0-56
+	MOVD  buf_base+0(FP), R0
+	MOVD  dist+24(FP), R5
+	ADD   R5, R0, R1
+	ADD   R5, R1, R2
+	ADD   R5, R2, R3
+	MOVWU a+32(FP), R20
+	MOVWU b+36(FP), R21
+	MOVWU c+40(FP), R22
+	MOVD  tbl+48(FP), R8
+	SETMASK
+	SETUPS(R22, R16)
+
+ifft4_zzs_loop:
+	FFT4LOAD
+	IFFT2Z(V0, V1, V2, V3, V4, V5, V6, V7)
+	IFFT2S(R16, V8, V9, V10, V11, V12, V13, V14, V15)
+	IFFT2Z(V0, V1, V2, V3, V8, V9, V10, V11)
+	IFFT2Z(V4, V5, V6, V7, V12, V13, V14, V15)
+	FFT4STORE
+	BNE ifft4_zzs_loop
+	RET

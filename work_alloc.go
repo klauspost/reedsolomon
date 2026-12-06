@@ -6,11 +6,12 @@ import (
 )
 
 // WorkAllocator provides external work buffer management for the leopard
-// Reed-Solomon encoder (both GF(2^8) and GF(2^16) variants). When set via
-// [WithWorkAllocator], it replaces the internal sync.Pool used by the leopard
-// encoder for temporary work buffers during Encode and Reconstruct.
+// Reed-Solomon encoder (both GF(2^8) and GF(2^16) variants) and the cheetah encoder.
+// When set via [WithWorkAllocator], it replaces the internal sync.Pool used by these
+// encoders for temporary work buffers during Encode and Reconstruct.
 //
-// This only affects the leopard-based encoder ([WithLeopardGF16], [WithLeopardGF]).
+// This only affects the leopard-based encoder ([WithLeopardGF16], [WithLeopardGF])
+// and [WithCheetah].
 // The classic matrix-based encoder does not use work buffers and ignores this option.
 //
 // This is useful when the caller wants to control buffer lifecycle (e.g., to

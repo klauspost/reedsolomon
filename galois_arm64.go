@@ -172,3 +172,175 @@ func ifftDIT48Dst(dst, work [][]byte, dist int, log_m01, log_m23, log_m02 ffe8, 
 	// Fall back. Should not be called.
 	ifftDIT4DstRef8(dst, work, dist, log_m01, log_m23, log_m02, o)
 }
+
+//go:noescape
+func chMul_neon_s(dst, src []byte, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chMul_neon_g(dst, src []byte, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chMulAdd_neon_s(dst, src []byte, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chMulAdd_neon_g(dst, src []byte, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT2_neon_s(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT2_neon_g(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT2_neon_s(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT2_neon_g(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT4_neon_sss(buf []byte, dist int, a, b, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT4_neon_sgg(buf []byte, dist int, a, b, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT4_neon_ggg(buf []byte, dist int, a, b, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT4_neon_zzs(buf []byte, dist int, a, b, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT4_neon_sss(buf []byte, dist int, a, b, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT4_neon_sgg(buf []byte, dist int, a, b, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT4_neon_ggg(buf []byte, dist int, a, b, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT4_neon_zzs(buf []byte, dist int, a, b, c uint32, tbl *[256][32]uint8)
+
+func chMulSlice(dst, src []byte, t *chTwiddle, o *options) {
+	if !o.useNEON {
+		chMulRef(dst, src, t)
+		return
+	}
+	chCheckLen(len(src))
+	dst = dst[:len(src)]
+	if raceEnabled {
+		raceReadSlice(src)
+		raceWriteSlice(dst)
+	}
+	if t.sub {
+		chMul_neon_s(dst, src, t.packed(), chNibble)
+	} else {
+		chMul_neon_g(dst, src, t.packed(), chNibble)
+	}
+}
+
+func chMulAddSlice(dst, src []byte, t *chTwiddle, o *options) {
+	if !o.useNEON {
+		chMulAddRef(dst, src, t)
+		return
+	}
+	chCheckLen(len(src))
+	dst = dst[:len(src)]
+	if raceEnabled {
+		raceReadSlice(src)
+		raceWriteSlice(dst)
+	}
+	if t.sub {
+		chMulAdd_neon_s(dst, src, t.packed(), chNibble)
+	} else {
+		chMulAdd_neon_g(dst, src, t.packed(), chNibble)
+	}
+}
+
+// chRegion returns the regions-region slice of s starting at row with dist bytes per region.
+func chRegion(s *chSlab, row, rows, regions int) (buf []byte, dist int) {
+	dist = rows * s.n
+	chCheckLen(dist)
+	buf = s.buf[row*s.n : row*s.n+regions*dist]
+	if raceEnabled {
+		raceWriteSlice(buf)
+	}
+	return buf, dist
+}
+
+func chFFT2(s *chSlab, row, half int, t *chTwiddle, o *options) {
+	if !o.useNEON {
+		chFFT2Ref(s, row, half, t)
+		return
+	}
+	buf, dist := chRegion(s, row, half, 2)
+	switch {
+	case t.zero():
+		sliceXor(buf[:dist], buf[dist:], o)
+	case t.sub:
+		chFFT2_neon_s(buf, dist, t.packed(), chNibble)
+	default:
+		chFFT2_neon_g(buf, dist, t.packed(), chNibble)
+	}
+}
+
+func chIFFT2(s *chSlab, row, half int, t *chTwiddle, o *options) {
+	if !o.useNEON {
+		chIFFT2Ref(s, row, half, t)
+		return
+	}
+	buf, dist := chRegion(s, row, half, 2)
+	switch {
+	case t.zero():
+		sliceXor(buf[:dist], buf[dist:], o)
+	case t.sub:
+		chIFFT2_neon_s(buf, dist, t.packed(), chNibble)
+	default:
+		chIFFT2_neon_g(buf, dist, t.packed(), chNibble)
+	}
+}
+
+func chFFT4(s *chSlab, row, q int, a, b, c *chTwiddle, o *options) {
+	v := chKind4(a, b, c)
+	if !o.useNEON || v < 0 {
+		chFFT4Ref(s, row, q, a, b, c)
+		return
+	}
+	buf, dist := chRegion(s, row, q, 4)
+	pa, pb, pc := a.packed(), b.packed(), c.packed()
+	switch v {
+	case 0:
+		chFFT4_neon_sss(buf, dist, pa, pb, pc, chNibble)
+	case 1:
+		chFFT4_neon_sgg(buf, dist, pa, pb, pc, chNibble)
+	case 2:
+		chFFT4_neon_ggg(buf, dist, pa, pb, pc, chNibble)
+	default:
+		chFFT4_neon_zzs(buf, dist, pa, pb, pc, chNibble)
+	}
+}
+
+func chIFFT4(s *chSlab, row, q int, a, b, c *chTwiddle, o *options) {
+	v := chKind4(a, b, c)
+	if !o.useNEON || v < 0 {
+		chIFFT4Ref(s, row, q, a, b, c)
+		return
+	}
+	buf, dist := chRegion(s, row, q, 4)
+	pa, pb, pc := a.packed(), b.packed(), c.packed()
+	switch v {
+	case 0:
+		chIFFT4_neon_sss(buf, dist, pa, pb, pc, chNibble)
+	case 1:
+		chIFFT4_neon_sgg(buf, dist, pa, pb, pc, chNibble)
+	case 2:
+		chIFFT4_neon_ggg(buf, dist, pa, pb, pc, chNibble)
+	default:
+		chIFFT4_neon_zzs(buf, dist, pa, pb, pc, chNibble)
+	}
+}
+
+// chFusedFor returns nil: there are no fused cheetah kernels for this build.
+func chFusedFor(*options) *chFusedTable {
+	return nil
+}

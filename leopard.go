@@ -281,11 +281,16 @@ func (r *leopardFF16) EncodeIdx(dataShard []byte, idx int, parity [][]byte) erro
 }
 
 func (r *leopardFF16) Join(dst io.Writer, shards [][]byte, outSize int) error {
+	return joinDataShards(dst, shards, outSize, r.dataShards)
+}
+
+// joinDataShards writes the first outSize bytes of the data shards to dst.
+func joinDataShards(dst io.Writer, shards [][]byte, outSize, dataShards int) error {
 	// Do we have enough shards?
-	if len(shards) < r.dataShards {
+	if len(shards) < dataShards {
 		return ErrTooFewShards
 	}
-	shards = shards[:r.dataShards]
+	shards = shards[:dataShards]
 
 	// Do we have enough data?
 	size := 0
@@ -325,17 +330,22 @@ func (r *leopardFF16) Update(shards [][]byte, newDatashards [][]byte) error {
 }
 
 func (r *leopardFF16) Split(data []byte) ([][]byte, error) {
+	return splitShards64(data, r.dataShards, r.totalShards)
+}
+
+// splitShards64 splits data into totalShards equal shards, each a multiple of 64 bytes.
+func splitShards64(data []byte, dataShards, totalShards int) ([][]byte, error) {
 	if len(data) == 0 {
 		return nil, ErrShortData
 	}
-	if r.totalShards == 1 && len(data)&63 == 0 {
+	if totalShards == 1 && len(data)&63 == 0 {
 		return [][]byte{data}, nil
 	}
 	dataLen := len(data)
 	// Calculate number of bytes per data shard.
-	perShard := (len(data) + r.dataShards - 1) / r.dataShards
+	perShard := (len(data) + dataShards - 1) / dataShards
 	perShard = ((perShard + 63) / 64) * 64
-	needTotal := r.totalShards * perShard
+	needTotal := totalShards * perShard
 
 	if cap(data) > len(data) {
 		if cap(data) > needTotal {
@@ -351,7 +361,7 @@ func (r *leopardFF16) Split(data []byte) ([][]byte, error) {
 	if len(data) < needTotal {
 		// calculate maximum number of full shards in `data` slice
 		fullShards := len(data) / perShard
-		padding = AllocAligned(r.totalShards-fullShards, perShard)
+		padding = AllocAligned(totalShards-fullShards, perShard)
 		if dataLen > perShard*fullShards {
 			// Copy partial shards
 			copyFrom := data[perShard*fullShards : dataLen]
@@ -363,11 +373,11 @@ func (r *leopardFF16) Split(data []byte) ([][]byte, error) {
 			}
 		}
 	} else {
-		clear(data[dataLen : r.totalShards*perShard])
+		clear(data[dataLen : totalShards*perShard])
 	}
 
 	// Split into equal-length shards.
-	dst := make([][]byte, r.totalShards)
+	dst := make([][]byte, totalShards)
 	i := 0
 	for ; i < len(dst) && len(data) >= perShard; i++ {
 		dst[i] = data[:perShard:perShard]

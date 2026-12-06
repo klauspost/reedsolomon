@@ -10,6 +10,8 @@ For an introduction on erasure coding, see the post on the [Backblaze blog](http
 
 For encoding high shard counts (>256) a Leopard implementation is used.
 For most platforms this performs close to the original Leopard implementation in terms of speed. 
+Alternatively a [Cheetah-RS](https://github.com/catid/cheetah) compatible codec can be selected,
+which is faster, especially for reconstruction.
 
 Package home: https://github.com/klauspost/reedsolomon
 
@@ -525,6 +527,64 @@ Leopard provides fast encoding in all cases, but shows a significant overhead fo
 Calculating the reconstruction matrix takes a significant amount of computation. 
 With bigger shards that will be smaller. Arguably, fewer shards typically also means bigger shards.
 Due to the high shard count caching reconstruction matrices generally isn't feasible for Leopard. 
+
+# Cheetah-RS Compatible GF16
+
+`WithCheetah(reedsolomon.CheetahTowerLCH)` selects a port of the Tower-LCH engine of
+[Cheetah-RS](https://github.com/catid/cheetah) for any shard count.
+It uses GF(2^16) built as a tower over GF(2^8), so most of the transform runs at GF(2^8) speed.
+
+Output is bit-compatible with Cheetah-RS when `CHEETAH_ENGINE_TOWER_LCH` is selected there
+explicitly (verified against commit `f008eb7`). Cheetah's default `CHEETAH_ENGINE_AUTO` picks
+engines and parameters based on thread count and buffer size, so it is not wire-stable.
+
+* Up to 65536 shards (data+parity), and any combination of data and parity counts.
+* The shard size *must* be a multiple of 64 bytes, and all shards must have the same size.
+  Each 64 bytes hold 32 16-bit symbols: 32 low bytes followed by 32 high bytes, as with Leopard GF16.
+* Encoding and reconstruction use multiple goroutines, limited by `WithMaxGoroutines` and `WithMinSplitSize`.
+* Assembly is available for AVX2, AVX2+GFNI, AVX-512 and AVX-512+GFNI on AMD64 and for NEON on ARM64.
+* Up to 4 lost data shards are recovered in a single pass over the remaining shards, without transforms.
+* Small shard counts work, but the regular and Leopard GF8 encoders are usually faster there.
+
+|                 | Regular | Leopard | Cheetah |
+|-----------------|---------|---------|---------|
+| Encode          | ✓       | ✓       | ✓       |
+| EncodeIdx       | ✓       | -       | ✓ (*)   |
+| Verify          | ✓       | ✓       | ✓       |
+| Reconstruct     | ✓       | ✓       | ✓       |
+| ReconstructData | ✓       | ✓       | ✓       |
+| ReconstructSome | ✓       | ✓ (+)   | ✓ (++)  |
+| Update          | ✓       | -       | ✓ (*)   |
+| Split           | ✓       | ✓       | ✓       |
+| Join            | ✓       | ✓       | ✓       |
+| DecodeIdx       | ✓       | -       | -       |
+
+* (*) One pass per data shard and parity shard pair, like the regular encoder.
+  `Update` re-encodes the changes instead when that is cheaper.
+* (++) Only the requested data shards are recovered; requesting a parity shard recovers all missing shards.
+
+Speed of data shards encoded / recovered by one goroutine on an AMD Ryzen 9 9950X,
+per instruction set, with the given number of data+parity shards and shard size.
+Decode recovers `parity` data shards spread over all data shards.
+"Go" is the pure Go fallback (`-tags=noasm`).
+
+| Shards     | Size   | Go               | AVX2            | AVX2+GFNI        | AVX-512          | AVX-512+GFNI     |
+|------------|--------|------------------|-----------------|------------------|------------------|------------------|
+| 256+64     | 64 KiB | 1.0 / 0.50 GB/s  | 13.4 / 6.8 GB/s | 20.9 / 11.6 GB/s | 23.9 / 13.1 GB/s | 29.0 / 16.7 GB/s |
+| 1024+256   | 16 KiB | 0.70 / 0.34 GB/s | 9.6 / 4.8 GB/s  | 16.2 / 8.4 GB/s  | 17.9 / 9.0 GB/s  | 22.2 / 11.7 GB/s |
+| 4096+1024  | 4 KiB  | 0.52 / 0.25 GB/s | 7.4 / 3.6 GB/s  | 12.0 / 5.9 GB/s  | 13.6 / 6.5 GB/s  | 16.4 / 8.4 GB/s  |
+| 16384+4096 | 1 KiB  | 0.39 / 0.20 GB/s | 5.7 / 2.7 GB/s  | 9.1 / 4.1 GB/s   | 9.7 / 4.4 GB/s   | 12.5 / 5.6 GB/s  |
+
+Compared with Leopard GF16 on the same machine with AVX-512+GFNI.
+"1T" is one goroutine, "MT" uses all cores; Leopard GF16 always uses one goroutine.
+"Decode 1" recovers a single lost data shard.
+
+| Shards     | Size   | Encode Leopard | Encode Cheetah 1T / MT | Decode Leopard | Decode Cheetah 1T / MT | Decode 1 Leopard | Decode 1 Cheetah 1T |
+|------------|--------|----------------|------------------------|----------------|------------------------|------------------|---------------------|
+| 256+64     | 64 KiB | 18.9 GB/s      | 29.0 / 92.3 GB/s       | 3.4 GB/s       | 16.7 / 59.7 GB/s       | 3.8 GB/s         | 107 GB/s            |
+| 1024+256   | 16 KiB | 14.9 GB/s      | 22.2 / 72.6 GB/s       | 2.6 GB/s       | 11.7 / 44.1 GB/s       | 3.0 GB/s         | 89 GB/s             |
+| 4096+1024  | 4 KiB  | 11.6 GB/s      | 16.4 / 44.5 GB/s       | 1.8 GB/s       | 8.4 / 25.3 GB/s        | 2.0 GB/s         | 76 GB/s             |
+| 16384+4096 | 1 KiB  | 8.5 GB/s       | 12.5 / 26.1 GB/s       | 1.5 GB/s       | 5.6 / 11.0 GB/s        | 1.8 GB/s         | 30 GB/s             |
 
 # Performance
 
