@@ -322,6 +322,7 @@ func WithFastOneParityMatrix() Option {
 // It can be used for interoperability with libraries which generate
 // the matrix differently or to implement more complex coding schemes like LRC
 // (locally reconstructible codes).
+// Combined with [WithCheetah], [New] returns [ErrInvalidInput].
 func WithCustomMatrix(customMatrix [][]byte) Option {
 	return func(o *options) {
 		o.customMatrix = customMatrix
@@ -366,7 +367,10 @@ func WithLeopardGF(enabled bool) Option {
 // DecodeIdx and streaming are not supported.
 //
 // Of WithCheetah, [WithLeopardGF16] and [WithLeopardGF], the last one given applies.
-// CheetahNone reverts to the default codec selection.
+// CheetahNone reverts to the default codec selection. [WithCustomMatrix], [WithCauchyMatrix],
+// [WithJerasureMatrix] and [WithPAR1Matrix] select other codes: with them [New] returns
+// [ErrInvalidInput]. A single Cheetah parity shard is the XOR of the data shards, as with
+// [WithFastOneParityMatrix].
 func WithCheetah(engine CheetahEngine) Option {
 	return func(o *options) {
 		if engine == CheetahNone {

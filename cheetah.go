@@ -4,9 +4,12 @@ package reedsolomon
 
 import (
 	"bytes"
+	"errors"
 	"io"
+	"math"
 	"math/bits"
 	"runtime"
+	"slices"
 	"sync"
 
 	"github.com/klauspost/cpuid/v2"
@@ -68,6 +71,10 @@ func newCheetah(dataShards, parityShards int, opt options) (*cheetahTower, error
 	}
 	if dataShards+parityShards > 65536 {
 		return nil, ErrMaxShardNum
+	}
+	// WithFastOneParityMatrix is fine: a single Cheetah parity shard is the XOR of the data.
+	if opt.customMatrix != nil || opt.useCauchy || opt.useJerasureMatrix || opt.usePAR1Matrix {
+		return nil, errors.Join(ErrInvalidInput, errors.New("cheetah cannot be combined with matrix options"))
 	}
 	chInit()
 	r := &cheetahTower{
@@ -142,6 +149,11 @@ func (r *cheetahTower) DecodeIdx(dst [][]byte, expectInput []bool, input [][]byt
 }
 
 func (r *cheetahTower) Split(data []byte) ([][]byte, error) {
+	// With many parity shards the padded size can exceed an int on 32-bit builds.
+	per := (uint64(len(data)) + uint64(r.dataShards) - 1) / uint64(r.dataShards)
+	if (per+63)&^63 > uint64(math.MaxInt-63)/uint64(r.totalShards) {
+		return nil, errors.Join(ErrInvalidInput, errors.New("shards for this data size exceed the int range"))
+	}
 	return splitShards64(data, r.dataShards, r.totalShards)
 }
 
@@ -353,10 +365,10 @@ func (r *cheetahTower) baryLogs() []uint16 {
 }
 
 func (r *cheetahTower) ReconstructSome(shards [][]byte, required []bool) error {
-	if len(required) == r.totalShards {
-		return r.reconstruct(shards, required, false)
+	if len(required) != r.dataShards && len(required) != r.totalShards {
+		return ErrInvalidInput
 	}
-	return r.reconstruct(shards, nil, false)
+	return r.reconstruct(shards, required, false)
 }
 
 func (r *cheetahTower) Reconstruct(shards [][]byte) error {
@@ -368,7 +380,7 @@ func (r *cheetahTower) ReconstructData(shards [][]byte) error {
 }
 
 // reconstruct recovers all missing shards with recoverAll, the missing shards marked in
-// required (len TotalShards) if given, otherwise the missing data shards.
+// required (len DataShards or TotalShards) if given, otherwise the missing data shards.
 // A required missing parity shard recovers all missing shards.
 func (r *cheetahTower) reconstruct(shards [][]byte, required []bool, recoverAll bool) error {
 	if len(shards) != r.totalShards {
@@ -389,7 +401,7 @@ func (r *cheetahTower) reconstruct(shards [][]byte, required []bool, recoverAll 
 	want := make([]bool, r.totalShards)
 	needed, parity := false, false
 	for i, e := range erased {
-		want[i] = e && (recoverAll || (required == nil && i < k) || (required != nil && required[i]))
+		want[i] = e && (recoverAll || (required == nil && i < k) || (i < len(required) && required[i]))
 		needed = needed || want[i]
 		parity = parity || (want[i] && i >= k)
 	}
@@ -408,20 +420,33 @@ func (r *cheetahTower) reconstruct(shards [][]byte, required []bool, recoverAll 
 	if size%64 != 0 {
 		return ErrInvalidShardSize
 	}
+	// Outputs go to a copy of the slice headers that is only published on success, so a
+	// failed call leaves the missing shards marked missing.
+	out := slices.Clone(shards)
 	dataErased := false
 	for i, w := range want {
 		if !w {
 			continue
 		}
-		if cap(shards[i]) >= size {
-			shards[i] = shards[i][:size]
+		if cap(out[i]) >= size {
+			out[i] = out[i][:size]
 		} else {
-			shards[i] = make([]byte, size)
+			out[i] = make([]byte, size)
 		}
 		dataErased = dataErased || i < k
 	}
+	if err := r.repair(out, erased, want, size, dataErased, parity); err != nil {
+		return err
+	}
+	copy(shards, out)
+	return nil
+}
 
-	if dataErased {
+// repair computes the wanted shards, allocated in shards: data first if any is wanted,
+// then parity if any is wanted.
+func (r *cheetahTower) repair(shards [][]byte, erased, want []bool, size int, data, parity bool) error {
+	k := r.dataShards
+	if data {
 		lost := 0
 		for _, e := range erased[:k] {
 			if e {
@@ -1774,10 +1799,15 @@ func chMulRef(dst, src []byte, t *chTwiddle) {
 func chFFT2Ref(s *chSlab, row, half int, t *chTwiddle) {
 	for i := row; i < row+half; i++ {
 		x, y := s.row(i), s.row(i+half)
-		if !t.zero() {
+		switch {
+		case t.zero():
+			sliceXorGo(x, y, nil)
+		case t.sub:
+			chButterflySub(x, y, &chMul8[t.k0], false)
+		default:
 			chMulAddRef(x, y, t)
+			sliceXorGo(x, y, nil)
 		}
-		sliceXorGo(x, y, nil)
 	}
 }
 
@@ -1785,10 +1815,34 @@ func chFFT2Ref(s *chSlab, row, half int, t *chTwiddle) {
 func chIFFT2Ref(s *chSlab, row, half int, t *chTwiddle) {
 	for i := row; i < row+half; i++ {
 		x, y := s.row(i), s.row(i+half)
-		sliceXorGo(x, y, nil)
-		if !t.zero() {
+		switch {
+		case t.zero():
+			sliceXorGo(x, y, nil)
+		case t.sub:
+			chButterflySub(x, y, &chMul8[t.k0], true)
+		default:
+			sliceXorGo(x, y, nil)
 			chMulAddRef(x, y, t)
 		}
+	}
+}
+
+// chButterflySub is a radix-2 butterfly with the subfield twiddle table m, which most stages
+// use, in one pass over eight bytes at a time.
+func chButterflySub(x, y []byte, m *[256]byte, inverse bool) {
+	for j := 0; j < len(x); j += 8 {
+		xv, yv := load64(x, j), load64(y, j)
+		if inverse {
+			yv ^= xv
+		}
+		xv ^= uint64(m[byte(yv)]) | uint64(m[byte(yv>>8)])<<8 | uint64(m[byte(yv>>16)])<<16 |
+			uint64(m[byte(yv>>24)])<<24 | uint64(m[byte(yv>>32)])<<32 | uint64(m[byte(yv>>40)])<<40 |
+			uint64(m[byte(yv>>48)])<<48 | uint64(m[yv>>56])<<56
+		if !inverse {
+			yv ^= xv
+		}
+		store64(x, xv, j)
+		store64(y, yv, j)
 	}
 }
 

@@ -5,7 +5,9 @@ package reedsolomon
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"fmt"
+	"math"
 	"math/rand"
 	"testing"
 )
@@ -592,6 +594,37 @@ func TestCheetahReconstructSome(t *testing.T) {
 			t.Fatalf("shard %d differs", i)
 		}
 	}
+	// A data-length mask is honored too; parity is never recovered with it.
+	copy(cp, shards)
+	for _, i := range lost {
+		cp[i] = nil
+	}
+	if err := enc.ReconstructSome(cp, req[:k]); err != nil {
+		t.Fatal(err)
+	}
+	for _, i := range lost {
+		if cp[i] != nil {
+			t.Fatalf("data-length mask without data: shard %d filled", i)
+		}
+	}
+	req = make([]bool, k)
+	req[9] = true
+	if err := enc.ReconstructSome(cp, req); err != nil {
+		t.Fatal(err)
+	}
+	for _, i := range lost {
+		if (cp[i] != nil) != (i == 9) {
+			t.Fatalf("data-length mask: shard %d filled: %v", i, cp[i] != nil)
+		}
+	}
+	if !bytes.Equal(cp[9], shards[9]) {
+		t.Fatal("shard 9 differs")
+	}
+	for _, n := range []int{0, k - 1, k + 1, k + p + 1} {
+		if err := enc.ReconstructSome(cp, make([]bool, n)); err != ErrInvalidInput {
+			t.Errorf("mask length %d: got %v", n, err)
+		}
+	}
 }
 
 func TestCheetahOptions(t *testing.T) {
@@ -615,6 +648,13 @@ func TestCheetahOptions(t *testing.T) {
 	if _, err := New(10, 4, WithCheetah(CheetahEngine(200))); err != ErrNotSupported {
 		t.Errorf("unknown engine: got %v", err)
 	}
+	for _, o := range []Option{WithCustomMatrix([][]byte{{1, 2}}), WithCauchyMatrix(), WithJerasureMatrix(), WithPAR1Matrix()} {
+		for _, opts := range [][]Option{{o, WithCheetah(CheetahTowerLCH)}, {WithCheetah(CheetahTowerLCH), o}} {
+			if _, err := New(2, 1, opts...); !errors.Is(err, ErrInvalidInput) {
+				t.Errorf("matrix option: got %v", err)
+			}
+		}
+	}
 	if _, err := New(65000, 537, WithCheetah(CheetahTowerLCH)); err != ErrMaxShardNum {
 		t.Errorf("too many shards: got %v", err)
 	}
@@ -633,6 +673,66 @@ func TestCheetahOptions(t *testing.T) {
 	}
 	if err := enc.(Extensions).DecodeIdx(nil, nil, nil); err != ErrNotSupported {
 		t.Errorf("DecodeIdx: got %v", err)
+	}
+}
+
+// TestCheetahReconstructError checks that a failed reconstruction leaves missing shards missing,
+// whether the data repair or the parity encode after it fails.
+func TestCheetahReconstructError(t *testing.T) {
+	const k, p, size = 10, 8, 64
+	enc, err := New(k, p, WithCheetah(CheetahTowerLCH))
+	if err != nil {
+		t.Fatal(err)
+	}
+	short, err := New(k, p, WithCheetah(CheetahTowerLCH), WithWorkAllocator(shortAllocator{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	shards := AllocAligned(k+p, size)
+	for _, s := range shards[:k] {
+		rand.Read(s)
+	}
+	if err := enc.Encode(shards); err != nil {
+		t.Fatal(err)
+	}
+	// Five lost data shards need work buffers for the data; one lost data shard is repaired
+	// without them, but the lost parity shard is not.
+	for _, lost := range [][]int{{0, 1, 2, 3, 4}, {3, k + 2}} {
+		cp := make([][]byte, k+p)
+		copy(cp, shards)
+		for _, i := range lost {
+			cp[i] = make([]byte, 0, size)
+		}
+		if err := short.Reconstruct(cp); !errors.Is(err, ErrInvalidInput) {
+			t.Fatalf("lost %v: got %v", lost, err)
+		}
+		for _, i := range lost {
+			if len(cp[i]) != 0 {
+				t.Fatalf("lost %v: shard %d marked present after failure", lost, i)
+			}
+		}
+		if err := enc.Reconstruct(cp); err != nil {
+			t.Fatal(err)
+		}
+		for i := range cp {
+			if !bytes.Equal(cp[i], shards[i]) {
+				t.Fatalf("lost %v: shard %d differs after retry", lost, i)
+			}
+		}
+	}
+}
+
+// TestCheetahSplitOverflow checks that Split rejects padded sizes beyond the int range.
+func TestCheetahSplitOverflow(t *testing.T) {
+	if math.MaxInt > math.MaxInt32 {
+		t.Skip("needs a 32-bit int")
+	}
+	enc, err := New(1, 65535, WithCheetah(CheetahTowerLCH))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := enc.Split(make([]byte, 32<<10)); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("got %v", err)
 	}
 }
 

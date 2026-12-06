@@ -570,10 +570,10 @@ Decode recovers `parity` data shards spread over all data shards.
 
 | Shards     | Size   | Go               | AVX2            | AVX2+GFNI        | AVX-512          | AVX-512+GFNI     |
 |------------|--------|------------------|-----------------|------------------|------------------|------------------|
-| 256+64     | 64 KiB | 1.0 / 0.50 GB/s  | 13.4 / 6.8 GB/s | 20.9 / 11.6 GB/s | 23.9 / 13.1 GB/s | 29.0 / 16.7 GB/s |
-| 1024+256   | 16 KiB | 0.70 / 0.34 GB/s | 9.6 / 4.8 GB/s  | 16.2 / 8.4 GB/s  | 17.9 / 9.0 GB/s  | 22.2 / 11.7 GB/s |
-| 4096+1024  | 4 KiB  | 0.52 / 0.25 GB/s | 7.4 / 3.6 GB/s  | 12.0 / 5.9 GB/s  | 13.6 / 6.5 GB/s  | 16.4 / 8.4 GB/s  |
-| 16384+4096 | 1 KiB  | 0.39 / 0.20 GB/s | 5.7 / 2.7 GB/s  | 9.1 / 4.1 GB/s   | 9.7 / 4.4 GB/s   | 12.5 / 5.6 GB/s  |
+| 256+64     | 64 KiB | 1.1 / 0.54 GB/s  | 13.4 / 6.8 GB/s | 20.9 / 11.6 GB/s | 23.9 / 13.1 GB/s | 29.0 / 16.7 GB/s |
+| 1024+256   | 16 KiB | 0.76 / 0.38 GB/s | 9.6 / 4.8 GB/s  | 16.2 / 8.4 GB/s  | 17.9 / 9.0 GB/s  | 22.2 / 11.7 GB/s |
+| 4096+1024  | 4 KiB  | 0.59 / 0.29 GB/s | 7.4 / 3.6 GB/s  | 12.0 / 5.9 GB/s  | 13.6 / 6.5 GB/s  | 16.4 / 8.4 GB/s  |
+| 16384+4096 | 1 KiB  | 0.46 / 0.23 GB/s | 5.7 / 2.7 GB/s  | 9.1 / 4.1 GB/s   | 9.7 / 4.4 GB/s   | 12.5 / 5.6 GB/s  |
 
 Compared with Leopard GF16 on the same machine with AVX-512+GFNI.
 "1T" is one goroutine, "MT" uses all cores; Leopard GF16 always uses one goroutine.

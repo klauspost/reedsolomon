@@ -468,6 +468,7 @@ func New(dataShards, parityShards int, opts ...Option) (Encoder, error) {
 		return nil, ErrMaxShardNum
 	}
 	switch {
+	// Without parity shards every codec is a passthrough; the classic one handles that.
 	case o.withLeopard == leopardCheetah && parityShards > 0:
 		return newCheetah(dataShards, parityShards, o)
 	case o.withLeopard == leopardGF16 && parityShards > 0 || totShards > 256:
