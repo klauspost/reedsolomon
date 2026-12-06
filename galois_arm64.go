@@ -208,31 +208,22 @@ func mulgf16(x, y []byte, log_m ffe, o *options) {
 }
 
 func mulgf16Xor8(scalars *[8]uint16, in []byte, outs *[8][]byte, o *options) {
-	if leopardNEON(o) && !mulgf16Xor8Overlap(in, outs) {
-		// Each output is accumulated from in over the whole slice, so the
-		// per-scalar loop only matches refMulAdd8x when no output aliases in.
-		// Otherwise an earlier output would mutate in before later scalars
-		// read it; fall back to the reference so results stay byte-identical
-		// with the pure-Go and amd64 paths.
-		for k, c := range scalars {
-			if c != 0 {
-				mulgf16Xor(outs[k], in, logLUT[ffe(c)], o)
-			}
-		}
+	if !leopardNEON(o) {
+		refMulAdd8x(scalars, in, outs)
 		return
 	}
-	refMulAdd8x(scalars, in, outs)
-}
-
-// mulgf16Xor8Overlap reports whether any output shares memory with in, in
-// which case the per-scalar NEON loop would diverge from refMulAdd8x.
-func mulgf16Xor8Overlap(in []byte, outs *[8][]byte) bool {
-	for k := range outs {
-		if overlaps(in, outs[k]) {
-			return true
+	// The scalars are applied one block of in at a time, from a copy, so an
+	// output aliasing in can't change the input of later scalars, and the
+	// block stays in L1 across the 8 scalars.
+	var buf [1024]byte
+	for off := 0; off < len(in); off += len(buf) {
+		blk := buf[:copy(buf[:], in[off:])]
+		for k, c := range scalars {
+			if c != 0 {
+				mulgf16Xor(outs[k][off:off+len(blk)], blk, logLUT[ffe(c)], o)
+			}
 		}
 	}
-	return false
 }
 
 func mulgf16Xor(x, y []byte, log_m ffe, o *options) {

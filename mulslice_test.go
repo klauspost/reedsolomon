@@ -112,30 +112,50 @@ func TestGF16MulSliceXor8PanicsOnLengthMismatch(t *testing.T) {
 	}
 }
 
+// mulgf16Xor8Impl is one internal implementation of mulgf16Xor8, selected by
+// its options.
+type mulgf16Xor8Impl struct {
+	name string
+	opts options
+}
+
+// mulgf16Xor8Impls returns the implementations of mulgf16Xor8 that the CPU
+// supports, the pure-Go reference first.
+func mulgf16Xor8Impls() []mulgf16Xor8Impl {
+	impls := []mulgf16Xor8Impl{
+		{"pure_go", options{}},
+	}
+	if !pshufb {
+		// Built without the assembly kernels: every option runs the reference.
+		return impls
+	}
+	if defaultOptions.useAVX2 {
+		impls = append(impls, mulgf16Xor8Impl{"avx2", options{useAVX2: true}})
+	}
+	if defaultOptions.useAvxGNFI {
+		impls = append(impls, mulgf16Xor8Impl{"gfni", options{useAvxGNFI: true}})
+	}
+	if defaultOptions.useAvx512GFNI {
+		impls = append(impls, mulgf16Xor8Impl{"avx512gfni", options{useAvx512GFNI: true, useAVX512: true}})
+	}
+	if defaultOptions.useNEON {
+		impls = append(impls, mulgf16Xor8Impl{"neon", options{useNEON: true}})
+	}
+	if defaultOptions.useSHA3 {
+		impls = append(impls, mulgf16Xor8Impl{"neon+sha3", options{useNEON: true, useSHA3: true}})
+	}
+	return impls
+}
+
 // TestMulgf16Xor8 exercises each internal implementation of the fused 8-output
-// mulgf16Xor8 kernel: AVX2, GFNI (AVX+GFNI), AVX512+GFNI, and pure-Go
-// reference. Each path is compared against the scalar naiveGF16MulSliceXor8
-// oracle. This is the test that would have caught the load-from-wrong-output
-// bug in the GFNI assembly.
+// mulgf16Xor8 kernel: AVX2, GFNI (AVX+GFNI), AVX512+GFNI, NEON, NEON with
+// SHA3, and pure-Go reference. Each path is compared against the scalar
+// naiveGF16MulSliceXor8 oracle. This is the test that would have caught the
+// load-from-wrong-output bug in the GFNI assembly.
 func TestMulgf16Xor8(t *testing.T) {
 	initConstants()
 
-	type impl struct {
-		name string
-		opts options
-	}
-	impls := []impl{
-		{"pure_go", options{}},
-	}
-	if defaultOptions.useAVX2 {
-		impls = append(impls, impl{"avx2", options{useAVX2: true}})
-	}
-	if defaultOptions.useAvxGNFI {
-		impls = append(impls, impl{"gfni", options{useAvxGNFI: true}})
-	}
-	if defaultOptions.useAvx512GFNI {
-		impls = append(impls, impl{"avx512gfni", options{useAvx512GFNI: true, useAVX512: true}})
-	}
+	impls := mulgf16Xor8Impls()
 
 	sizes := []int{64, 128, 256, 512, 2048, 8192}
 
@@ -177,22 +197,7 @@ func TestMulgf16Xor8(t *testing.T) {
 func TestMulgf16Xor8CrossValidate(t *testing.T) {
 	initConstants()
 
-	type impl struct {
-		name string
-		opts options
-	}
-	impls := []impl{
-		{"pure_go", options{}},
-	}
-	if defaultOptions.useAVX2 {
-		impls = append(impls, impl{"avx2", options{useAVX2: true}})
-	}
-	if defaultOptions.useAvxGNFI {
-		impls = append(impls, impl{"gfni", options{useAvxGNFI: true}})
-	}
-	if defaultOptions.useAvx512GFNI {
-		impls = append(impls, impl{"avx512gfni", options{useAvx512GFNI: true, useAVX512: true}})
-	}
+	impls := mulgf16Xor8Impls()
 	if len(impls) < 2 {
 		t.Skip("need at least 2 implementations to cross-validate")
 	}
@@ -245,6 +250,49 @@ func TestMulgf16Xor8CrossValidate(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// TestMulgf16Xor8InputAlias checks that each implementation of mulgf16Xor8
+// matches refMulAdd8x when an output is the input slice itself, including
+// sizes that aren't a multiple of the NEON path's 1 KiB block.
+func TestMulgf16Xor8InputAlias(t *testing.T) {
+	initConstants()
+	r := rand.New(rand.NewPCG(7, 13))
+	for _, im := range mulgf16Xor8Impls() {
+		t.Run(im.name, func(t *testing.T) {
+			for _, sz := range []int{64, 1024, 1088, 4160} {
+				for _, aliasK := range []int{0, 3, 7} {
+					inSeed := make([]byte, sz)
+					for i := range inSeed {
+						inSeed[i] = byte(r.IntN(256))
+					}
+					var scalars [8]uint16
+					for k := range scalars {
+						scalars[k] = uint16(1 + r.IntN(65535))
+					}
+					outSeed, _ := newOutputPair(sz, r)
+					build := func() ([]byte, [8][]byte) {
+						in := append([]byte(nil), inSeed...)
+						var outs [8][]byte
+						for k := range outs {
+							if k == aliasK {
+								outs[k] = in
+							} else {
+								outs[k] = append([]byte(nil), outSeed[k]...)
+							}
+						}
+						return in, outs
+					}
+					gotIn, got := build()
+					wantIn, want := build()
+					o := im.opts
+					mulgf16Xor8(&scalars, gotIn, &got, &o)
+					refMulAdd8x(&scalars, wantIn, &want)
+					assertOutputsEqual(t, sz, got, want)
+				}
+			}
+		})
 	}
 }
 
@@ -350,6 +398,13 @@ func BenchmarkGF16MulSliceXor8Impls(b *testing.B) {
 	if defaultOptions.useAvx512GFNI {
 		impls = append(impls, impl{"fused_avx512gfni", options{useAvx512GFNI: true}})
 	}
+	if defaultOptions.useNEON {
+		impls = append(impls, impl{"per-scalar_neon", options{useNEON: true}})
+		impls = append(impls, impl{"blocked_neon", options{useNEON: true}})
+	}
+	if defaultOptions.useSHA3 {
+		impls = append(impls, impl{"blocked_neon_sha3", options{useNEON: true, useSHA3: true}})
+	}
 
 	sizes := []int{64, 1024, 8192, 64 * 1024, 1024 * 1024, 64 * 1024 * 1024}
 
@@ -379,7 +434,7 @@ func BenchmarkGF16MulSliceXor8Impls(b *testing.B) {
 
 			fused := false
 			switch im.name {
-			case "fused_avx2", "fused_gfni", "fused_avx512gfni":
+			case "fused_avx2", "fused_gfni", "fused_avx512gfni", "blocked_neon", "blocked_neon_sha3":
 				fused = true
 			}
 

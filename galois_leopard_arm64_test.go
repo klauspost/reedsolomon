@@ -115,39 +115,6 @@ func TestLeopardNEONKernelBoundaries(t *testing.T) {
 	}
 }
 
-// TestLeopardNEONMulXor8 checks the 8-way accumulate wrapper against the
-// reference, including zero scalars.
-func TestLeopardNEONMulXor8(t *testing.T) {
-	initConstants()
-	if multiply256LUT == nil {
-		t.Skip("multiply256LUT not initialized")
-	}
-	rng := rand.New(rand.NewSource(2))
-	o := defaultOptions
-	for iter := 0; iter < 200; iter++ {
-		n := 64 * (1 + rng.Intn(32))
-		in := make([]byte, n)
-		rng.Read(in)
-		var scalars [8]uint16
-		var got, want [8][]byte
-		for k := range scalars {
-			if rng.Intn(4) != 0 {
-				scalars[k] = uint16(rng.Intn(1 << 16))
-			}
-			got[k] = make([]byte, n)
-			rng.Read(got[k])
-			want[k] = bytes.Clone(got[k])
-		}
-		mulgf16Xor8(&scalars, in, &got, &o)
-		refMulAdd8x(&scalars, in, &want)
-		for k := range got {
-			if !bytes.Equal(got[k], want[k]) {
-				t.Fatalf("mulgf16Xor8 mismatch k=%d scalar=%d", k, scalars[k])
-			}
-		}
-	}
-}
-
 // TestLeopardNEONEncodeMatchesReference encodes and reconstructs with the
 // NEON path and with NEON disabled (pure-Go reference) and requires
 // byte-identical shards. Shapes include a large 4096+12288.
@@ -296,54 +263,6 @@ func BenchmarkLeopardGF16EncodeEOR3(b *testing.B) {
 			b.Run(fmt.Sprintf("%s/800x200/%d", v.name, size), func(b *testing.B) {
 				benchmarkEncode(b, 800, 200, size, WithLeopardGF16(true), withSHA3(v.sha3))
 			})
-		}
-	}
-}
-
-// TestLeopardNEONMulXor8InputAlias checks that mulgf16Xor8 stays
-// byte-identical to refMulAdd8x when an output aliases the input. The
-// per-scalar NEON loop multiplies in by each scalar in turn, so an aliasing
-// output would mutate in before later scalars read it; mulgf16Xor8 detects
-// the overlap and falls back to the reference.
-func TestLeopardNEONMulXor8InputAlias(t *testing.T) {
-	initConstants()
-	if !defaultOptions.useNEON {
-		t.Skip("NEON not available")
-	}
-	o := defaultOptions
-	rng := rand.New(rand.NewSource(7))
-	for _, n := range []int{64, 1024, 4096} {
-		for _, aliasK := range []int{0, 3, 7} {
-			inSeed := make([]byte, n)
-			rng.Read(inSeed)
-			var outSeed [8][]byte
-			var scalars [8]uint16
-			for k := range scalars {
-				scalars[k] = uint16(1 + rng.Intn(0xffff))
-				outSeed[k] = make([]byte, n)
-				rng.Read(outSeed[k])
-			}
-			build := func() ([]byte, [8][]byte) {
-				in := bytes.Clone(inSeed)
-				var outs [8][]byte
-				for k := range outs {
-					if k == aliasK {
-						outs[k] = in // alias the input
-					} else {
-						outs[k] = bytes.Clone(outSeed[k])
-					}
-				}
-				return in, outs
-			}
-			gotIn, got := build()
-			wantIn, want := build()
-			mulgf16Xor8(&scalars, gotIn, &got, &o)
-			refMulAdd8x(&scalars, wantIn, &want)
-			for k := range got {
-				if !bytes.Equal(got[k], want[k]) {
-					t.Fatalf("n=%d aliasK=%d out[%d] mismatch", n, aliasK, k)
-				}
-			}
 		}
 	}
 }
