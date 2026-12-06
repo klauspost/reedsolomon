@@ -722,10 +722,22 @@ func TestCheetahReconstructError(t *testing.T) {
 	}
 }
 
-// TestCheetahSplitOverflow checks that Split rejects padded sizes beyond the int range.
+// TestCheetahSplitOverflow checks that Split rejects sizes it cannot split within the int range.
 func TestCheetahSplitOverflow(t *testing.T) {
+	for _, tc := range []struct {
+		n, data, total int
+		fits           bool
+	}{
+		{1 << 20, 10, 14, true},
+		{math.MaxInt - 10, 55830, 55831, false}, // Rounding to shards overflows.
+		{math.MaxInt / 2, 1, 65536, false},      // The padded total overflows.
+	} {
+		if got := chSplitFits(tc.n, tc.data, tc.total); got != tc.fits {
+			t.Errorf("chSplitFits(%d, %d, %d) = %v", tc.n, tc.data, tc.total, got)
+		}
+	}
 	if math.MaxInt > math.MaxInt32 {
-		t.Skip("needs a 32-bit int")
+		t.Skip("Split overflow needs a 32-bit int")
 	}
 	enc, err := New(1, 65535, WithCheetah(CheetahTowerLCH))
 	if err != nil {

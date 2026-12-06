@@ -149,12 +149,19 @@ func (r *cheetahTower) DecodeIdx(dst [][]byte, expectInput []bool, input [][]byt
 }
 
 func (r *cheetahTower) Split(data []byte) ([][]byte, error) {
-	// With many parity shards the padded size can exceed an int on 32-bit builds.
-	per := (uint64(len(data)) + uint64(r.dataShards) - 1) / uint64(r.dataShards)
-	if (per+63)&^63 > uint64(math.MaxInt-63)/uint64(r.totalShards) {
+	if !chSplitFits(len(data), r.dataShards, r.totalShards) {
 		return nil, errors.Join(ErrInvalidInput, errors.New("shards for this data size exceed the int range"))
 	}
 	return splitShards64(data, r.dataShards, r.totalShards)
+}
+
+// chSplitFits reports whether splitShards64 can split n bytes without overflowing an int,
+// which 32-bit builds can with many shards: in its rounding of n to shards, or in the
+// padded total with AllocAligned's slack.
+func chSplitFits(n, dataShards, totalShards int) bool {
+	sum := uint64(n) + uint64(dataShards) - 1
+	per := (sum/uint64(dataShards) + 63) &^ 63
+	return sum <= math.MaxInt && per <= uint64(math.MaxInt-63)/uint64(totalShards)
 }
 
 func (r *cheetahTower) Join(dst io.Writer, shards [][]byte, outSize int) error {
