@@ -4,12 +4,16 @@
 // and prints an FNV-1a-64 digest of the parity shards for every case. Every ISA backend the
 // build supports must produce the same digest.
 //
-// Build against cheetah f008eb7182e4acb23c825f790d742d4367b12db5, e.g. the scalar-only build:
+// Build against cheetah v1.1.0 (6ec66729c2a00769744c80d5d1c86445b14bcdff), e.g. the scalar-only
+// build:
 //
 //	g++ -std=c++20 -O2 -I$CHEETAH/include -I$CHEETAH/src/internal testdata/cheetah_vectors.cpp \
 //	    $CHEETAH/src/cheetah_cpu.cpp $CHEETAH/src/cheetah.cpp $CHEETAH/src/internal/core/topology.cpp \
-//	    $CHEETAH/src/internal/regime2a/*.cpp $CHEETAH/src/internal/regime2b/regime2b_tower_lch32.cpp \
-//	    $CHEETAH/src/internal/portable/portable_codecs.cpp $CHEETAH/src/internal/portable/kernels_scalar.cpp
+//	    $CHEETAH/src/internal/regime2a/{r2a_math,regime2a_factory,variant3a_codec,variant3b_codec}.cpp \
+//	    $CHEETAH/src/internal/regime2a/{variant4b_codec,variant4c_codec}.cpp \
+//	    $CHEETAH/src/internal/regime2b/regime2b_tower_lch32.cpp \
+//	    $CHEETAH/src/internal/portable/portable_codecs.cpp $CHEETAH/src/internal/portable/kernels_scalar.cpp \
+//	    $CHEETAH/src/internal/shard_ec/shard_ec.cpp
 //
 // Add -DCHEETAH_HAS_X86_SIMD=1 and the x86 sources from CMakeLists.txt (with their per-file
 // -mavx2 -mgfni / -mssse3 flags) to also cross-check the SIMD engines.
@@ -38,7 +42,8 @@ const Case kCases[] = {
     {100, 1000, 128},    {500, 300, 8192},   {1024, 1024, 256},  {2945, 129, 4096},
     {3072, 1024, 64},    {1, 65535, 64},     {65535, 1, 64},     {32768, 32768, 64},
     {40000, 25536, 64},  {20000, 45536, 64}, {32769, 32767, 64}, {20000, 40000, 64},
-    {40000, 20000, 128},
+    {40000, 20000, 128}, {61441, 4090, 64},  {4090, 61442, 64},  {4090, 61446, 64},
+    {65030, 500, 64},    {65200, 300, 128},  {300, 65200, 64},
 };
 
 // xorshift64, seeded from the case. cheetah_test.go reimplements it.

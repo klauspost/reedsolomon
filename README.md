@@ -535,8 +535,8 @@ Due to the high shard count caching reconstruction matrices generally isn't feas
 It uses GF(2^16) built as a tower over GF(2^8), so most of the transform runs at GF(2^8) speed.
 
 Output is bit-compatible with Cheetah-RS when `CHEETAH_ENGINE_TOWER_LCH` is selected there
-explicitly (verified against commit `f008eb7`). Cheetah's default `CHEETAH_ENGINE_AUTO` picks
-engines and parameters based on thread count and buffer size, so it is not wire-stable.
+explicitly (verified against v1.1.0). Cheetah's default `CHEETAH_ENGINE_AUTO` picks one of
+several engines based on the shard counts, and only Tower-LCH is ported.
 
 * Up to 65536 shards (data+parity), and any combination of data and parity counts.
 * The shard size *must* be a multiple of 64 bytes, and all shards must have the same size.

@@ -19,26 +19,34 @@ import (
 // bit-compatible with its explicit CHEETAH_ENGINE_TOWER_LCH engine.
 //
 // The code is a Reed-Solomon code over the GF(2^16) tower (see chTowerMul), evaluated at
-// the points ω_i of a Cantor basis. (K, R) is embedded in a power-of-two parent code in one of
-// three layouts:
-//   - HighRate: parity at coordinates [0, R), data at [T, T+K), T = nextpow2(R).
-//   - LowRate:  data at [0, K), parity at [P, P+R), P = nextpow2(K).
-//   - MidRate:  data at [0, K), parity at [K, K+R), when neither of the above fits.
+// the points ω_i of a Cantor basis. (K, R) is embedded in a power-of-two parent code of at
+// most 65536 coordinates in one of two layouts:
+//   - HighRate (R <= K): parity at coordinates [0, R), data at [T, T+K), T = nextpow2(R).
+//   - LowRate (R > K):   data at [0, K), parity at [P, P+R), P = nextpow2(K).
 //
 // Unused data-side coordinates are fixed at zero, unused parity-side coordinates are unused.
+// Data (HighRate) or parity (LowRate) shards beyond coordinate 65535 spill over into block 0,
+// after the parity or data shards. The code then is the polynomials of degree < 65536-R with
+// the rest of block 0 fixed at zero (HighRate), or of degree < K (LowRate).
 type cheetahTower struct {
 	dataShards, parityShards, totalShards int
 
 	profile  chProfile
-	block    int // T (HighRate), P (LowRate) or nPar (MidRate).
+	block    int // T (HighRate) or P (LowRate).
 	blockDim int
 	nPar     int // Size of the parent code, a power of two.
 	nDim     int
+	bulk     int // Data (HighRate) or parity (LowRate) shards after block 0.
+	spill    int // The others of them, which spill over into block 0.
 
 	// blockInvLog[b] = log(1/s_blockDim(ω_{b·block})), for the HighRate and LowRate decoders.
 	blockInvLog []uint16
-	// MidRate encode scales: Λ(ω_j) for data, 1/Λ'(ω_{K+r}) for parity.
-	midLam, midInvLd []chTwiddle
+	// With spillover, block 0 is interpolated (see fillBlock0) with Λ the product of (x - ω_c)
+	// over its unknown coordinates c: spillTw holds Λ(ω_c) at the known c, 1/Λ'(ω_c) at the others.
+	spillTw []chTwiddle
+	// Or directly, if cheaper: spillC[u·known+c] is the Lagrange weight of known coordinate c
+	// at unknown coordinate u, both counted in order.
+	spillC []chTwiddle
 
 	baryOnce sync.Once
 	bary     []uint16 // Barycentric weight logs for EncodeIdx/Update.
@@ -53,7 +61,6 @@ type chProfile uint8
 const (
 	chHighRate chProfile = iota
 	chLowRate
-	chMidRate
 )
 
 var _ = Extensions(&cheetahTower{})
@@ -85,43 +92,88 @@ func newCheetah(dataShards, parityShards int, opt options) (*cheetahTower, error
 		fu:           chFusedFor(&opt),
 	}
 	k, p := dataShards, parityShards
-	tHi, pLo := chPow2(p), chPow2(k)
-	highFits, lowFits := tHi+k <= 65536, pLo+p <= 65536
-	switch {
-	case highFits && (p <= k || !lowFits):
-		r.profile, r.block, r.nPar = chHighRate, tHi, chPow2(tHi+k)
-	case lowFits:
-		r.profile, r.block, r.nPar = chLowRate, pLo, chPow2(pLo+p)
-	default:
-		r.profile, r.nPar = chMidRate, chPow2(k+p)
-		r.block = r.nPar
+	main := k // The shards that go after block 0.
+	r.profile, r.block = chHighRate, chPow2(p)
+	if p > k {
+		main = p
+		r.profile, r.block = chLowRate, chPow2(k)
 	}
+	r.nPar = min(65536, chPow2(r.block+main))
+	r.bulk = min(main, r.nPar-r.block)
+	r.spill = main - r.bulk
 	r.nDim = bits.TrailingZeros(uint(r.nPar))
 	r.blockDim = bits.TrailingZeros(uint(r.block))
 
-	if r.profile == chMidRate {
-		erased := make([]bool, r.nPar)
-		for i := k; i < r.nPar; i++ {
-			erased[i] = true
-		}
-		logs := make([]uint16, r.nPar)
-		chLocatorLogs(erased, r.nDim, logs)
-		r.midLam = make([]chTwiddle, k)
-		for j := range r.midLam {
-			r.midLam[j] = chTw(chExp[logs[j]])
-		}
-		r.midInvLd = make([]chTwiddle, p)
-		for i := range r.midInvLd {
-			r.midInvLd[i] = chTw(chExp[chModulus-logs[k+i]])
-		}
-	} else {
-		r.blockInvLog = make([]uint16, r.nPar/r.block)
-		for b := 1; b < len(r.blockInvLog); b++ {
-			s := chSubspace(r.blockDim, chPoint[b*r.block])
-			r.blockInvLog[b] = chModulus - chLog[s]
-		}
+	r.blockInvLog = make([]uint16, r.nPar/r.block)
+	for b := 1; b < len(r.blockInvLog); b++ {
+		s := chSubspace(r.blockDim, chPoint[b*r.block])
+		r.blockInvLog[b] = chModulus - chLog[s]
+	}
+	if r.spill > 0 {
+		r.initSpill()
 	}
 	return r, nil
+}
+
+// initSpill sets up fillBlock0.
+func (r *cheetahTower) initSpill() {
+	t := r.block
+	lo, hi := r.known0()
+	nk := hi - lo
+	known := make([]bool, t)
+	for c := lo; c < hi; c++ {
+		known[c] = true
+	}
+	logs := make([]uint16, t)
+	// Direct interpolation measured faster up to about block·blockDim multiply-adds; half that
+	// keeps the table within 1 MiB.
+	if nk*(t-nk) <= t*r.blockDim/2 {
+		// Q is the product of (x - ω_c) over the known c: L_c(ω_u) = Q(ω_u)/((ω_u-ω_c)·Q'(ω_c)).
+		chLocatorLogs(known, r.blockDim, logs)
+		for u := range t {
+			if known[u] {
+				continue
+			}
+			for c := lo; c < hi; c++ {
+				l := uint32(logs[u]) + 2*chModulus - uint32(chPointLog[u^c]) - uint32(logs[c])
+				r.spillC = append(r.spillC, chTw(chExp[l%chModulus]))
+			}
+		}
+		return
+	}
+	for c := range known {
+		known[c] = !known[c]
+	}
+	chLocatorLogs(known, r.blockDim, logs)
+	r.spillTw = make([]chTwiddle, t)
+	for c, l := range logs {
+		if known[c] {
+			l = chModulus - l
+		}
+		r.spillTw[c] = chTw(chExp[l])
+	}
+}
+
+// known0 returns the coordinates [lo, hi) of block 0 that a spillover encode knows before
+// fillBlock0: the spilled data and zeros after the parity (HighRate), or the data (LowRate).
+func (r *cheetahTower) known0() (lo, hi int) {
+	if r.profile == chHighRate {
+		return r.parityShards, r.block
+	}
+	return 0, r.dataShards
+}
+
+// info returns the coordinates [lo, hi) whose values determine a codeword: data and zeros.
+func (r *cheetahTower) info() (lo, hi int) {
+	switch {
+	case r.profile == chLowRate && r.spill > 0:
+		return 0, r.dataShards
+	case r.profile == chLowRate:
+		return 0, r.block
+	case r.spill > 0:
+		return r.parityShards, r.nPar
+	}
+	return r.block, r.nPar
 }
 
 func (r *cheetahTower) ShardSizeMultiple() int {
@@ -299,37 +351,48 @@ func (r *cheetahTower) Update(shards [][]byte, newDatashards [][]byte) error {
 func (r *cheetahTower) updateByEncode(changed []int) bool {
 	pairs := len(changed) * r.parityShards
 	stages := max(r.blockDim, 1)
-	switch r.profile {
-	case chHighRate:
+	extra := 0 // Transforms of fillBlock0.
+	if r.spill > 0 {
+		extra = 2
+	}
+	if r.profile == chHighRate {
 		blocks, last := 0, -1
 		for _, i := range changed {
 			if b := i / r.block; b != last {
 				blocks, last = blocks+1, b
 			}
 		}
-		return pairs > (blocks+1)*r.block*stages
-	case chLowRate:
-		return pairs > (1+(r.parityShards+r.block-1)/r.block)*r.block*stages
-	default:
-		return pairs > 3*r.nPar*r.nDim
+		return pairs > (blocks+1+extra)*r.block*stages
 	}
+	return pairs > (1+(r.bulk+r.block-1)/r.block+extra)*r.block*stages
 }
 
 func (r *cheetahTower) dataCoord(i int) int {
-	if r.profile == chHighRate {
+	switch {
+	case r.profile == chLowRate:
+		return i
+	case i < r.bulk:
 		return r.block + i
 	}
-	return i
+	return r.parityShards + i - r.bulk
 }
 
 func (r *cheetahTower) parityCoord(i int) int {
-	switch r.profile {
-	case chHighRate:
+	switch {
+	case r.profile == chHighRate:
 		return i
-	case chLowRate:
+	case i < r.bulk:
 		return r.block + i
 	}
-	return r.dataShards + i
+	return r.dataShards + i - r.bulk
+}
+
+// coord returns the coordinate of shard i.
+func (r *cheetahTower) coord(i int) int {
+	if i < r.dataShards {
+		return r.dataCoord(i)
+	}
+	return r.parityCoord(i - r.dataShards)
 }
 
 // column returns the generator matrix column of data shard idx: parity[i] = Σ col[i]·data.
@@ -351,19 +414,9 @@ func (r *cheetahTower) column(idx int) []chTwiddle {
 func (r *cheetahTower) baryLogs() []uint16 {
 	r.baryOnce.Do(func() {
 		known := make([]bool, r.nPar)
-		switch r.profile {
-		case chHighRate:
-			for i := r.block; i < r.nPar; i++ {
-				known[i] = true
-			}
-		case chLowRate:
-			for i := range r.block {
-				known[i] = true
-			}
-		default:
-			for i := range r.dataShards {
-				known[i] = true
-			}
+		lo, hi := r.info()
+		for i := lo; i < hi; i++ {
+			known[i] = true
 		}
 		r.bary = make([]uint16, r.nPar)
 		chLocatorLogs(known, r.nDim, r.bary)
@@ -465,17 +518,17 @@ func (r *cheetahTower) repair(shards [][]byte, erased, want []bool, size int, da
 		switch {
 		case r.profile == chHighRate && r.parityShards == 1:
 			err = r.decodeXor(shards, erased, size)
-		case lost <= chBaryMax && (r.profile != chMidRate || !parity):
+		case lost <= chBaryMax:
 			err = r.decodeBary(shards, erased, want, size)
 		case blk > 0:
 			err = r.decodeBlock(shards, blk, want, size)
+		case r.spill > 0:
+			// Recovers wanted parity in the same pass.
+			return r.decodeFull(shards, erased, want, size)
 		case r.profile == chHighRate:
 			err = r.decodeHigh(shards, erased, want, size)
-		case r.profile == chLowRate:
-			err = r.decodeLow(shards, erased, want, size)
 		default:
-			// Recovers wanted parity in the same pass.
-			return r.decodeMid(shards, erased, want, size)
+			err = r.decodeLow(shards, erased, want, size)
 		}
 		if err != nil || !parity {
 			return err
@@ -830,42 +883,52 @@ func (r *cheetahTower) decodeLow(shards [][]byte, erased, want []bool, size int)
 	})
 }
 
-// decodeMid recovers all wanted shards of a MidRate code with a full-size transform.
-func (r *cheetahTower) decodeMid(shards [][]byte, erased, want []bool, size int) error {
+// decodeFull recovers all wanted shards with a transform over the whole parent code. It works
+// for every layout; repair uses it for spillover codes.
+func (r *cheetahTower) decodeFull(shards [][]byte, erased, want []bool, size int) error {
 	n := r.nPar
+	idx := make([]int, n) // The shard at each coordinate, or -1.
+	for c := range idx {
+		idx[c] = -1
+	}
+	for i := range r.totalShards {
+		idx[r.coord(i)] = i
+	}
+	// Coordinates without a shard are zero inside the info range, otherwise unused.
+	lo, hi := r.info()
 	ep := make([]bool, n)
-	copy(ep, erased)
-	for i := r.totalShards; i < n; i++ {
-		ep[i] = true
+	for c, i := range idx {
+		ep[c] = i >= 0 && erased[i] || i < 0 && (c < lo || c >= hi)
 	}
 	logs := make([]uint16, n)
 	chLocatorLogs(ep, r.nDim, logs)
-	tw := make([]chTwiddle, r.totalShards)
+	tw := make([]chTwiddle, n)
 	inLim, outLim := 0, 0
-	for i, e := range erased {
+	for c, i := range idx {
 		switch {
-		case !e:
-			tw[i] = chTw(chExp[logs[i]])
-			inLim = i + 1
+		case i < 0:
+		case !erased[i]:
+			tw[c] = chTw(chExp[logs[c]])
+			inLim = c + 1
 		case want[i]:
-			tw[i] = chTw(chExp[chModulus-logs[i]])
-			outLim = i + 1
+			tw[c] = chTw(chExp[chModulus-logs[c]])
+			outLim = c + 1
 		}
 	}
 	return r.parallel(size, n, func(s *chSlab, off, sz int) {
-		for i := range inLim {
-			if row := s.row(i); !ep[i] {
-				chMulSlice(row, shards[i][off:off+sz], &tw[i], &r.o)
+		for c := range inLim {
+			if i := idx[c]; i >= 0 && !erased[i] {
+				chMulSlice(s.row(c), shards[i][off:off+sz], &tw[c], &r.o)
 			} else {
-				clear(row)
+				clear(s.row(c))
 			}
 		}
 		r.ifft(s, 0, r.nDim, 0, inLim, chIO{}, -1)
 		r.deriv(s, 0, n)
 		r.fft(s, 0, r.nDim, 0, outLim, chIO{})
-		for i := range outLim {
-			if want[i] {
-				chMulSlice(shards[i][off:off+sz], s.row(i), &tw[i], &r.o)
+		for c := range outLim {
+			if i := idx[c]; i >= 0 && want[i] {
+				chMulSlice(shards[i][off:off+sz], s.row(c), &tw[c], &r.o)
 			}
 		}
 	})
@@ -967,46 +1030,72 @@ func (r *cheetahTower) encode(size int, data, parity [][]byte, mask []bool, xorO
 		if t == 1 {
 			return r.encodeXor(size, data, parity[0], xorOut)
 		}
-		used := make([]bool, (k+t-1)/t)
-		for i, d := range data {
+		bulk := r.bulk
+		used := make([]bool, (bulk+t-1)/t)
+		for i, d := range data[:bulk] {
 			used[i/t] = used[i/t] || d != nil
 		}
 		return r.parallel(size, 2*t, func(s *chSlab, off, n int) {
 			acc := false
-			for b, pos := 0, 0; pos < k; b, pos = b+1, pos+t {
+			for b, pos := 0, 0; pos < bulk; b, pos = b+1, pos+t {
 				if !used[b] {
 					continue
 				}
 				in := chIO{rows: data, base: pos, off: off}
 				if acc {
-					r.ifft(s, t, q, t+pos, min(t, k-pos), in, 0)
+					r.ifft(s, t, q, t+pos, min(t, bulk-pos), in, 0)
 				} else {
-					r.ifft(s, 0, q, t+pos, min(t, k-pos), in, -1)
+					r.ifft(s, 0, q, t+pos, min(t, bulk-pos), in, -1)
 					acc = true
 				}
 			}
 			if !acc {
 				clear(s.rows(0, t))
 			}
-			r.fft(s, 0, q, 0, outLim, chIO{rows: out, off: off})
+			if r.spill == 0 {
+				r.fft(s, 0, q, 0, outLim, chIO{rows: out, off: off})
+				emit(s, 0, 0, outLim, off)
+				return
+			}
+			// Block 0 of the bulk codeword, minus the spilled data and zeros after the parity,
+			// is a correction that fillBlock0 interpolates onto the parity.
+			r.fft(s, 0, q, 0, t, chIO{})
+			for j, d := range data[bulk:] {
+				if d != nil {
+					sliceXor(d[off:off+n], s.row(p+j), &r.o)
+				}
+			}
+			r.fillBlock0(s, outLim)
+			r.storeRows(s, 0, outLim, chIO{rows: out, off: off})
 			emit(s, 0, 0, outLim, off)
 		})
-	case chLowRate:
-		pb, q := r.block, r.blockDim
+	default:
+		pb, q, bulk := r.block, r.blockDim, r.bulk
 		last := 0
-		for done := 0; done < p; done += pb {
-			if mask == nil || chLimit(mask[done:], min(pb, p-done)) > 0 {
+		for done := 0; done < bulk; done += pb {
+			if mask == nil || chLimit(mask[done:], min(pb, bulk-done)) > 0 {
 				last = done
 			}
 		}
 		return r.parallel(size, 2*pb, func(s *chSlab, off, n int) {
-			r.ifft(s, 0, q, 0, k, chIO{rows: data, off: off}, -1)
-			for done := 0; done < p; done += pb {
+			in := chIO{rows: data, off: off}
+			if r.spill == 0 {
+				r.ifft(s, 0, q, 0, k, in, -1)
+			} else {
+				// The parity spilled into block 0 is the interpolant of the data there.
+				r.loadRows(s, 0, k, in)
+				clear(s.rows(k, pb-k))
+				r.fillBlock0(s, pb)
+				r.storeRows(s, k, r.spill, chIO{rows: out, base: bulk, off: off})
+				emit(s, k, bulk, r.spill, off)
+				r.ifft(s, 0, q, 0, pb, chIO{}, -1)
+			}
+			for done := 0; done < bulk; done += pb {
 				var m []bool
 				if mask != nil {
 					m = mask[done:]
 				}
-				lim := chLimit(m, min(pb, p-done))
+				lim := chLimit(m, min(pb, bulk-done))
 				if lim == 0 {
 					continue
 				}
@@ -1021,32 +1110,42 @@ func (r *cheetahTower) encode(size int, data, parity [][]byte, mask []bool, xorO
 				emit(s, row, done, lim, off)
 			}
 		})
-	default:
-		n := r.nPar
-		return r.parallel(size, n, func(s *chSlab, off, sz int) {
-			for j := range k {
-				if row := s.row(j); data[j] != nil {
-					chMulSlice(row, data[j][off:off+sz], &r.midLam[j], &r.o)
-				} else {
-					clear(row)
-				}
+	}
+}
+
+// fillBlock0 adds to the unknown coordinates below lim of block 0 (slab rows [0, block)) the
+// interpolant of the values at its known coordinates (see known0). This is erasure decoding
+// within block 0, the unknown coordinates erased. Rows [block, 2·block) are scratch.
+func (r *cheetahTower) fillBlock0(s *chSlab, lim int) {
+	t, q := r.block, r.blockDim
+	lo, hi := r.known0()
+	if r.spillC != nil {
+		nk := hi - lo
+		for u := range lim {
+			j := u
+			switch {
+			case u >= hi:
+				j -= nk
+			case u >= lo:
+				continue
 			}
-			r.ifft(s, 0, r.nDim, 0, k, chIO{}, -1)
-			r.deriv(s, 0, n)
-			r.fft(s, 0, r.nDim, 0, k+outLim, chIO{})
-			for i := range outLim {
-				if mask != nil && !mask[i] {
-					continue
-				}
-				row := s.row(k + i)
-				if xorOut {
-					chMulSlice(row, row, &r.midInvLd[i], &r.o)
-					sliceXor(row, parity[i][off:off+sz], &r.o)
-				} else {
-					chMulSlice(parity[i][off:off+sz], row, &r.midInvLd[i], &r.o)
-				}
+			for c := lo; c < hi; c++ {
+				chMulAddSlice(s.row(u), s.row(c), &r.spillC[j*nk+c-lo], &r.o)
 			}
-		})
+		}
+		return
+	}
+	clear(s.rows(t, lo))
+	for c := lo; c < hi; c++ {
+		chMulSlice(s.row(t+c), s.row(c), &r.spillTw[c], &r.o)
+	}
+	r.ifft(s, t, q, 0, hi, chIO{}, -1)
+	r.deriv(s, t, t)
+	r.fft(s, t, q, 0, lim, chIO{})
+	for c := range lim {
+		if c < lo || c >= hi {
+			chMulAddSlice(s.row(c), s.row(t+c), &r.spillTw[c], &r.o)
+		}
 	}
 }
 
