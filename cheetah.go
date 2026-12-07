@@ -319,7 +319,8 @@ func (r *cheetahTower) Update(shards [][]byte, newDatashards [][]byte) error {
 	if len(changed) == 0 {
 		return nil
 	}
-	if r.updateByEncode(changed) {
+	// The delta buffers must fit in an int (32-bit builds); otherwise multiply-add.
+	if r.updateByEncode(changed) && len(changed) <= (math.MaxInt-63)/size {
 		// The code is linear: encoding old^new (zero for unchanged shards) gives the parity delta.
 		delta := make([][]byte, r.dataShards)
 		bufs := AllocAligned(len(changed), size)

@@ -9,8 +9,9 @@
 //
 //	g++ -std=c++20 -O2 -I$CHEETAH/include -I$CHEETAH/src/internal testdata/cheetah_vectors.cpp \
 //	    $CHEETAH/src/cheetah_cpu.cpp $CHEETAH/src/cheetah.cpp $CHEETAH/src/internal/core/topology.cpp \
-//	    $CHEETAH/src/internal/regime2a/{r2a_math,regime2a_factory,variant3a_codec,variant3b_codec}.cpp \
-//	    $CHEETAH/src/internal/regime2a/{variant4b_codec,variant4c_codec}.cpp \
+//	    $CHEETAH/src/internal/regime2a/r2a_math.cpp $CHEETAH/src/internal/regime2a/regime2a_factory.cpp \
+//	    $CHEETAH/src/internal/regime2a/variant3a_codec.cpp $CHEETAH/src/internal/regime2a/variant3b_codec.cpp \
+//	    $CHEETAH/src/internal/regime2a/variant4b_codec.cpp $CHEETAH/src/internal/regime2a/variant4c_codec.cpp \
 //	    $CHEETAH/src/internal/regime2b/regime2b_tower_lch32.cpp \
 //	    $CHEETAH/src/internal/portable/portable_codecs.cpp $CHEETAH/src/internal/portable/kernels_scalar.cpp \
 //	    $CHEETAH/src/internal/shard_ec/shard_ec.cpp
