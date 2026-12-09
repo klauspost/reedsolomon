@@ -363,7 +363,7 @@ func testGenGaloisEarlyAbort(t *testing.T, matrixRows [][]byte, size int, f func
 	}
 }
 
-func testGenGaloisUpto10x10(t *testing.T, f, fXor func(matrix []byte, in, out [][]byte, start, stop int) int, vectorLength int) {
+func testGenGaloisUpto10x10(t *testing.T, f, fXor func(matrix []byte, in, out [][]byte, start, stop int) int, vectorLength, block int) {
 
 	for output := 1; output <= codeGenMaxOutputs; output++ {
 		for input := 1; input <= codeGenMaxInputs; input++ {
@@ -375,10 +375,8 @@ func testGenGaloisUpto10x10(t *testing.T, f, fXor func(matrix []byte, in, out []
 				}
 			}
 
-			size, stepsize := 32, 32
-			if output <= 3 {
-				size, stepsize = 64, 64 // ?x3 and below are all _64 versions
-			}
+			// The kernels code a multiple of block bytes.
+			size, stepsize := block, block
 
 			// test early abort
 			testGenGaloisEarlyAbort(t, matrixRows, size-1, f)
@@ -397,6 +395,50 @@ func testGenGaloisUpto10x10(t *testing.T, f, fXor func(matrix []byte, in, out []
 					testGenGaloisXor(t, matrixRows, size, start, stop, fXor, vectorLength)
 				}
 			}
+
+			// test a range that is not a multiple of block
+			testGenGaloisBlockPrefix(t, matrixRows, block, f, false, vectorLength)
+			testGenGaloisBlockPrefix(t, matrixRows, block, fXor, true, vectorLength)
+		}
+	}
+}
+
+// testGenGaloisBlockPrefix codes block+1 bytes from byte 1. f must code exactly block bytes and
+// leave every byte before and after them unchanged.
+func testGenGaloisBlockPrefix(t *testing.T, matrixRows [][]byte, block int, f func(matrix []byte, in, out [][]byte, start, stop int) int, xor bool, vectorLength int) {
+	const start = 1
+	size := 3 * block
+	inputs := make([][]byte, len(matrixRows[0]))
+	for i := range inputs {
+		inputs[i] = make([]byte, size)
+		if _, err := rand.Read(inputs[i]); err != nil {
+			t.Fatalf("error: %v", err)
+		}
+	}
+	outputs := make([][]byte, len(matrixRows))
+	wanteds := make([][]byte, len(matrixRows))
+	for i := range outputs {
+		outputs[i] = bytes.Repeat([]byte{byte(i + 1)}, size)
+		wanteds[i] = bytes.Clone(outputs[i])
+		for k := start; k < start+block; k++ {
+			var v byte
+			if xor {
+				v = wanteds[i][k]
+			}
+			for j, c := range matrixRows[i] {
+				v ^= mulTable[c][inputs[j][k]]
+			}
+			wanteds[i][k] = v
+		}
+	}
+
+	m := genCodeGenMatrix(matrixRows, len(inputs), 0, len(outputs), vectorLength, nil)
+	if n := f(m, inputs, outputs, start, start+block+1); n != block {
+		t.Errorf("testGenGaloisBlockPrefix(%dx%d): got %d, expected %d", len(inputs), len(outputs), n, block)
+	}
+	for i := range outputs {
+		if !bytes.Equal(outputs[i], wanteds[i]) {
+			t.Errorf("testGenGaloisBlockPrefix(%dx%d, xor=%v): output %d differs", len(inputs), len(outputs), xor, i)
 		}
 	}
 }

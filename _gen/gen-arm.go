@@ -6,6 +6,5 @@ package main
 
 func main() {
 	genArmSve()
-	genArmNeon()
 	genArmSveAllVl()
 }

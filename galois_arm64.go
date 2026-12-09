@@ -19,7 +19,14 @@ func init() {
 	if defaultOptions.useSVE {
 		if vl, _ := getVectorLength(); vl <= 256 {
 			// set vector length in bytes
-			defaultOptions.vectorLength = int(vl) >> 3
+			sveVectorLength = int(vl) >> 3
+			if vl <= 128 {
+				// NEON is faster than SVE with 128-bit vectors.
+				// WithSVE(true) still selects SVE.
+				defaultOptions.useSVE = false
+			} else {
+				defaultOptions.vectorLength = sveVectorLength
+			}
 		} else {
 			// disable SVE for hardware implementatons over 256 bits (only know to be Fujitsu A64FX atm)
 			defaultOptions.useSVE = false
