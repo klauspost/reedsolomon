@@ -29,9 +29,14 @@ var noGNFI = flag.Bool("no-gfni", !defaultOptions.useAvx512GFNI, "Disable AVX512
 var noAVX2GNFI = flag.Bool("no-avx-gfni", !defaultOptions.useAvxGNFI, "Disable AVX+GFNI")
 var noNEON = flag.Bool("no-neon", !defaultOptions.useNEON, "Disable NEON")
 var noSVE = flag.Bool("no-sve", !defaultOptions.useSVE, "Disable SVE")
+var noSHA3 = flag.Bool("no-sha3", false, "Disable the NEON kernels that use SHA3")
+
+// applyArchFlags applies -no-* flags that select package-wide kernels rather than options.
+var applyArchFlags = func() {}
 
 func TestMain(m *testing.M) {
 	flag.Parse()
+	applyArchFlags()
 	rs, _ := New(10, 3, testOptions()...)
 	if rs != nil {
 		if rst, ok := rs.(*reedSolomon); ok {
