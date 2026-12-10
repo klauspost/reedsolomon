@@ -17,20 +17,32 @@ func sliceXor(in, out []byte, o *options) {
 	if o.useSSE2 {
 		if len(in) >= bigSwitchover {
 			if o.useAVX2 {
-				avx2XorSlice_64(in, out)
 				done := (len(in) >> 6) << 6
+				if raceEnabled {
+					raceReadSlice(in[:done])
+					raceWriteSlice(out[:done])
+				}
+				avx2XorSlice_64(in, out)
 				in = in[done:]
 				out = out[done:]
 			} else {
-				sSE2XorSlice_64(in, out)
 				done := (len(in) >> 6) << 6
+				if raceEnabled {
+					raceReadSlice(in[:done])
+					raceWriteSlice(out[:done])
+				}
+				sSE2XorSlice_64(in, out)
 				in = in[done:]
 				out = out[done:]
 			}
 		}
 		if len(in) >= 16 {
-			sSE2XorSlice(in, out)
 			done := (len(in) >> 4) << 4
+			if raceEnabled {
+				raceReadSlice(in[:done])
+				raceWriteSlice(out[:done])
+			}
+			sSE2XorSlice(in, out)
 			in = in[done:]
 			out = out[done:]
 		}
