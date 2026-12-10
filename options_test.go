@@ -25,7 +25,7 @@ func TestOptionsCannotForceUnsupported(t *testing.T) {
 		{"useAvx512GFNI", o.useAvx512GFNI, defaultOptions.useAvx512GFNI},
 		{"useAvxGNFI", o.useAvxGNFI, defaultOptions.useAvxGNFI},
 		{"useNEON", o.useNEON, defaultOptions.useNEON},
-		{"useSVE", o.useSVE, defaultOptions.useSVE},
+		{"useSVE", o.useSVE, sveVectorLength > 0},
 	} {
 		if tt.enabled && !tt.have {
 			t.Errorf("%s was enabled, but CPU does not support it", tt.name)

@@ -20,8 +20,8 @@ func init() {
 }
 
 func TestGenGalois(t *testing.T) {
-	if defaultOptions.useSVE {
-		testGenGalois10xN(t, galMulSlicesSve, galMulSlicesSveXor, defaultOptions.vectorLength)
+	if sveVectorLength > 0 {
+		testGenGalois10xN(t, galMulSlicesSve, galMulSlicesSveXor, sveVectorLength)
 	}
 	if defaultOptions.useNEON {
 		block := func(int) int { return neonBlock }

@@ -231,8 +231,12 @@ var isaSets = []Option{
 func isaLadder() [][]Option {
 	var out [][]Option
 	seen := map[string]bool{}
-	for i := range len(isaSets) + 1 {
-		level := slices.Clone(isaSets[i:])
+	for i := range len(isaSets) + 2 {
+		// The last level enables SVE, which is not the default with 128-bit vectors.
+		level := []Option{WithSVE(true)}
+		if i <= len(isaSets) {
+			level = slices.Clone(isaSets[i:])
+		}
 		o := defaultOptions
 		for _, f := range append(slices.Clone(level), isaOptions()...) {
 			f(&o)

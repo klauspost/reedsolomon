@@ -61,6 +61,10 @@ var defaultOptions = options{
 	vectorLength:  32, // default vector length is 32 bytes (256 bits) for AVX2 code gen
 }
 
+// sveVectorLength is the SVE vector length in bytes if the SVE kernels can run on this CPU,
+// and 0 otherwise. The init function of galois_arm64.go sets it.
+var sveVectorLength int
+
 // leopardMode controls the use of leopard GF in encoding and decoding.
 type leopardMode int
 
@@ -242,13 +246,14 @@ func WithNEON(enabled bool) Option {
 
 // WithSVE allows to enable/disable SVE instructions.
 // If not set, SVE will be turned on or off automatically based on CPU ID information.
+// With 128-bit SVE vectors, NEON runs unless SVE is enabled here, because NEON is faster.
 // Enabling has no effect if the CPU does not support it.
 func WithSVE(enabled bool) Option {
 	return func(o *options) {
-		o.useSVE = enabled && defaultOptions.useSVE
+		o.useSVE = enabled && sveVectorLength > 0
 		// SVE uses the hardware vector length, everything else wants 32 byte tables.
 		if o.useSVE {
-			o.vectorLength = defaultOptions.vectorLength
+			o.vectorLength = sveVectorLength
 		} else {
 			o.vectorLength = 32
 		}
