@@ -55,7 +55,7 @@ var defaultOptions = options{
 	useAVX2:       cpuid.CPU.Supports(cpuid.AVX2),
 	useAVX512:     cpuid.CPU.Supports(cpuid.AVX512F, cpuid.AVX512BW, cpuid.AVX512VL),
 	useAvx512GFNI: cpuid.CPU.Supports(cpuid.AVX512F, cpuid.GFNI, cpuid.AVX512DQ),
-	useAvxGNFI:    cpuid.CPU.Supports(cpuid.AVX2, cpuid.GFNI),
+	useAvxGNFI:    cpuid.CPU.Supports(cpuid.AVX, cpuid.GFNI),
 	useNEON:       cpuid.CPU.Supports(cpuid.ASIMD),
 	useSVE:        cpuid.CPU.Supports(cpuid.SVE),
 	vectorLength:  32, // default vector length is 32 bytes (256 bits) for AVX2 code gen

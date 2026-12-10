@@ -363,7 +363,17 @@ func testGenGaloisEarlyAbort(t *testing.T, matrixRows [][]byte, size int, f func
 	}
 }
 
-func testGenGaloisUpto10x10(t *testing.T, f, fXor func(matrix []byte, in, out [][]byte, start, stop int) int, vectorLength, block int) {
+func testGenGaloisUpto10x10(t *testing.T, f, fXor func(matrix []byte, in, out [][]byte, start, stop int) int, vectorLength int) {
+	testGenGaloisUpto10x10Block(t, f, fXor, vectorLength, func(outputs int) int {
+		if outputs <= 3 {
+			return 64 // ?x3 and below are all _64 versions
+		}
+		return 32
+	})
+}
+
+// testGenGaloisUpto10x10Block tests kernels that code a multiple of blockOf(outputs) bytes.
+func testGenGaloisUpto10x10Block(t *testing.T, f, fXor func(matrix []byte, in, out [][]byte, start, stop int) int, vectorLength int, blockOf func(outputs int) int) {
 
 	for output := 1; output <= codeGenMaxOutputs; output++ {
 		for input := 1; input <= codeGenMaxInputs; input++ {
@@ -375,7 +385,7 @@ func testGenGaloisUpto10x10(t *testing.T, f, fXor func(matrix []byte, in, out []
 				}
 			}
 
-			// The kernels code a multiple of block bytes.
+			block := blockOf(output)
 			size, stepsize := block, block
 
 			// test early abort

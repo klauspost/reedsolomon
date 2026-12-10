@@ -17,8 +17,8 @@ func TestGenGalois(t *testing.T) {
 	}
 	if defaultOptions.useNEON {
 		if cpuid.CPU.Supports(cpuid.SHA3) {
-			testGenGaloisUpto10x10(t, galMulSlicesNeon, galMulSlicesNeonXor, 32, galMulSlicesNeonBlock)
+			testGenGaloisUpto10x10Block(t, galMulSlicesNeon, galMulSlicesNeonXor, 32, func(int) int { return galMulSlicesNeonBlock })
 		}
-		testGenGaloisUpto10x10(t, galMulSlicesNeonNoSHA3, galMulSlicesNeonNoSHA3Xor, 32, galMulSlicesNeonNoSHA3Block)
+		testGenGaloisUpto10x10Block(t, galMulSlicesNeonNoSHA3, galMulSlicesNeonNoSHA3Xor, 32, func(int) int { return galMulSlicesNeonNoSHA3Block })
 	}
 }
