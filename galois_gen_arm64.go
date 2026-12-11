@@ -4,6 +4,8 @@
 
 package reedsolomon
 
+import "fmt"
+
 //go:noescape
 func mulSve_10x1_64(matrix []byte, in [][]byte, out [][]byte, start int, n int)
 
@@ -65,40 +67,568 @@ func mulSve_10x10(matrix []byte, in [][]byte, out [][]byte, start int, n int)
 func mulSve_10x10Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
 
 //go:noescape
-func mulNeon_10x1_64(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+func mulNeon_1x1(matrix []byte, in [][]byte, out [][]byte, start int, n int)
 
 //go:noescape
-func mulNeon_10x1_64Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+func mulNeon_1x1Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
 
 //go:noescape
-func mulNeon_10x1_64eor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+func mulNeon_1x2(matrix []byte, in [][]byte, out [][]byte, start int, n int)
 
 //go:noescape
-func mulNeon_10x2_64(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+func mulNeon_1x2Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
 
 //go:noescape
-func mulNeon_10x2_64Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+func mulNeon_1x3(matrix []byte, in [][]byte, out [][]byte, start int, n int)
 
 //go:noescape
-func mulNeon_10x2_64eor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+func mulNeon_1x3Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
 
 //go:noescape
-func mulNeon_10x3_64(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+func mulNeon_1x4(matrix []byte, in [][]byte, out [][]byte, start int, n int)
 
 //go:noescape
-func mulNeon_10x3_64Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+func mulNeon_1x4Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
 
 //go:noescape
-func mulNeon_10x3_64eor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+func mulNeon_1x5(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_1x5Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_1x6(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_1x6Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_1x7(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_1x7Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_1x8(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_1x8Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_1x9(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_1x9Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_1x10(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_1x10Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_2x1(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_2x1Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_2x2(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_2x2Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_2x3(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_2x3Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_2x4(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_2x4Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_2x5(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_2x5Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_2x6(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_2x6Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_2x7(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_2x7Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_2x8(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_2x8Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_2x9(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_2x9Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_2x10(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_2x10Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_3x1(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_3x1Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_3x2(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_3x2Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_3x3(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_3x3Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_3x4(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_3x4Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_3x5(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_3x5Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_3x6(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_3x6Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_3x7(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_3x7Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_3x8(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_3x8Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_3x9(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_3x9Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_3x10(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_3x10Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_4x1(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_4x1Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_4x2(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_4x2Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_4x3(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_4x3Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_4x4(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_4x4Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_4x5(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_4x5Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_4x6(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_4x6Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_4x7(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_4x7Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_4x8(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_4x8Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_4x9(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_4x9Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_4x10(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_4x10Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_5x1(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_5x1Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_5x2(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_5x2Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_5x3(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_5x3Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_5x4(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_5x4Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_5x5(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_5x5Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_5x6(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_5x6Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_5x7(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_5x7Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_5x8(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_5x8Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_5x9(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_5x9Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_5x10(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_5x10Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_6x1(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_6x1Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_6x2(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_6x2Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_6x3(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_6x3Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_6x4(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_6x4Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_6x5(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_6x5Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_6x6(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_6x6Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_6x7(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_6x7Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_6x8(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_6x8Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_6x9(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_6x9Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_6x10(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_6x10Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_7x1(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_7x1Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_7x2(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_7x2Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_7x3(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_7x3Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_7x4(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_7x4Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_7x5(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_7x5Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_7x6(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_7x6Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_7x7(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_7x7Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_7x8(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_7x8Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_7x9(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_7x9Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_7x10(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_7x10Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_8x1(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_8x1Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_8x2(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_8x2Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_8x3(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_8x3Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_8x4(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_8x4Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_8x5(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_8x5Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_8x6(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_8x6Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_8x7(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_8x7Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_8x8(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_8x8Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_8x9(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_8x9Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_8x10(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_8x10Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_9x1(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_9x1Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_9x2(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_9x2Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_9x3(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_9x3Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_9x4(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_9x4Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_9x5(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_9x5Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_9x6(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_9x6Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_9x7(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_9x7Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_9x8(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_9x8Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_9x9(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_9x9Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_9x10(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_9x10Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_10x1(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_10x1Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_10x2(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_10x2Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_10x3(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon_10x3Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
 
 //go:noescape
 func mulNeon_10x4(matrix []byte, in [][]byte, out [][]byte, start int, n int)
 
 //go:noescape
 func mulNeon_10x4Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
-
-//go:noescape
-func mulNeon_10x4eor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
 
 //go:noescape
 func mulNeon_10x5(matrix []byte, in [][]byte, out [][]byte, start int, n int)
@@ -135,3 +665,1982 @@ func mulNeon_10x10(matrix []byte, in [][]byte, out [][]byte, start int, n int)
 
 //go:noescape
 func mulNeon_10x10Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_1x1(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_1x1Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_1x2(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_1x2Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_1x3(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_1x3Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_1x4(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_1x4Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_1x5(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_1x5Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_1x6(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_1x6Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_1x7(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_1x7Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_1x8(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_1x8Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_1x9(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_1x9Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_1x10(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_1x10Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_2x1(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_2x1Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_2x2(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_2x2Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_2x3(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_2x3Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_2x4(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_2x4Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_2x5(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_2x5Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_2x6(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_2x6Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_2x7(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_2x7Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_2x8(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_2x8Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_2x9(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_2x9Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_2x10(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_2x10Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_3x1(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_3x1Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_3x2(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_3x2Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_3x3(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_3x3Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_3x4(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_3x4Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_3x5(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_3x5Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_3x6(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_3x6Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_3x7(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_3x7Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_3x8(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_3x8Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_3x9(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_3x9Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_3x10(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_3x10Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_4x1(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_4x1Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_4x2(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_4x2Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_4x3(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_4x3Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_4x4(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_4x4Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_4x5(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_4x5Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_4x6(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_4x6Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_4x7(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_4x7Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_4x8(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_4x8Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_4x9(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_4x9Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_4x10(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_4x10Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_5x1(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_5x1Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_5x2(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_5x2Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_5x3(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_5x3Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_5x4(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_5x4Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_5x5(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_5x5Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_5x6(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_5x6Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_5x7(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_5x7Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_5x8(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_5x8Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_5x9(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_5x9Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_5x10(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_5x10Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_6x1(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_6x1Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_6x2(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_6x2Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_6x3(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_6x3Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_6x4(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_6x4Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_6x5(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_6x5Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_6x6(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_6x6Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_6x7(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_6x7Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_6x8(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_6x8Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_6x9(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_6x9Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_6x10(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_6x10Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_7x1(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_7x1Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_7x2(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_7x2Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_7x3(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_7x3Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_7x4(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_7x4Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_7x5(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_7x5Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_7x6(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_7x6Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_7x7(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_7x7Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_7x8(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_7x8Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_7x9(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_7x9Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_7x10(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_7x10Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_8x1(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_8x1Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_8x2(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_8x2Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_8x3(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_8x3Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_8x4(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_8x4Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_8x5(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_8x5Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_8x6(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_8x6Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_8x7(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_8x7Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_8x8(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_8x8Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_8x9(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_8x9Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_8x10(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_8x10Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_9x1(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_9x1Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_9x2(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_9x2Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_9x3(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_9x3Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_9x4(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_9x4Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_9x5(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_9x5Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_9x6(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_9x6Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_9x7(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_9x7Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_9x8(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_9x8Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_9x9(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_9x9Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_9x10(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_9x10Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_10x1(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_10x1Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_10x2(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_10x2Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_10x3(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_10x3Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_10x4(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_10x4Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_10x5(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_10x5Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_10x6(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_10x6Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_10x7(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_10x7Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_10x8(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_10x8Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_10x9(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_10x9Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_10x10(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+//go:noescape
+func mulNeon3_10x10Xor(matrix []byte, in [][]byte, out [][]byte, start int, n int)
+
+// neonBlock is the multiple of bytes the NEON kernels code.
+const neonBlock = 64
+
+func galMulSlicesNeon(matrix []byte, in, out [][]byte, start, stop int) int {
+	n := (stop - start) & (maxInt - (neonBlock - 1))
+	if n == 0 {
+		return 0
+	}
+	if raceEnabled {
+		raceReadSlices(in, start, n)
+		raceWriteSlices(out, start, n)
+	}
+	switch len(in) {
+	case 1:
+		switch len(out) {
+		case 1:
+			mulNeon_1x1(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon_1x2(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon_1x3(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon_1x4(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon_1x5(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon_1x6(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon_1x7(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon_1x8(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon_1x9(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon_1x10(matrix, in, out, start, n)
+			return n
+		}
+	case 2:
+		switch len(out) {
+		case 1:
+			mulNeon_2x1(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon_2x2(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon_2x3(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon_2x4(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon_2x5(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon_2x6(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon_2x7(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon_2x8(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon_2x9(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon_2x10(matrix, in, out, start, n)
+			return n
+		}
+	case 3:
+		switch len(out) {
+		case 1:
+			mulNeon_3x1(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon_3x2(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon_3x3(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon_3x4(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon_3x5(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon_3x6(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon_3x7(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon_3x8(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon_3x9(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon_3x10(matrix, in, out, start, n)
+			return n
+		}
+	case 4:
+		switch len(out) {
+		case 1:
+			mulNeon_4x1(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon_4x2(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon_4x3(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon_4x4(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon_4x5(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon_4x6(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon_4x7(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon_4x8(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon_4x9(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon_4x10(matrix, in, out, start, n)
+			return n
+		}
+	case 5:
+		switch len(out) {
+		case 1:
+			mulNeon_5x1(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon_5x2(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon_5x3(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon_5x4(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon_5x5(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon_5x6(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon_5x7(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon_5x8(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon_5x9(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon_5x10(matrix, in, out, start, n)
+			return n
+		}
+	case 6:
+		switch len(out) {
+		case 1:
+			mulNeon_6x1(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon_6x2(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon_6x3(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon_6x4(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon_6x5(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon_6x6(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon_6x7(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon_6x8(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon_6x9(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon_6x10(matrix, in, out, start, n)
+			return n
+		}
+	case 7:
+		switch len(out) {
+		case 1:
+			mulNeon_7x1(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon_7x2(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon_7x3(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon_7x4(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon_7x5(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon_7x6(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon_7x7(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon_7x8(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon_7x9(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon_7x10(matrix, in, out, start, n)
+			return n
+		}
+	case 8:
+		switch len(out) {
+		case 1:
+			mulNeon_8x1(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon_8x2(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon_8x3(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon_8x4(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon_8x5(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon_8x6(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon_8x7(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon_8x8(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon_8x9(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon_8x10(matrix, in, out, start, n)
+			return n
+		}
+	case 9:
+		switch len(out) {
+		case 1:
+			mulNeon_9x1(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon_9x2(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon_9x3(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon_9x4(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon_9x5(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon_9x6(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon_9x7(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon_9x8(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon_9x9(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon_9x10(matrix, in, out, start, n)
+			return n
+		}
+	case 10:
+		switch len(out) {
+		case 1:
+			mulNeon_10x1(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon_10x2(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon_10x3(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon_10x4(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon_10x5(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon_10x6(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon_10x7(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon_10x8(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon_10x9(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon_10x10(matrix, in, out, start, n)
+			return n
+		}
+	}
+	panic(fmt.Sprintf("ARM NEON: unhandled size: %dx%d", len(in), len(out)))
+}
+
+func galMulSlicesNeonXor(matrix []byte, in, out [][]byte, start, stop int) int {
+	n := (stop - start) & (maxInt - (neonBlock - 1))
+	if n == 0 {
+		return 0
+	}
+	if raceEnabled {
+		raceReadSlices(in, start, n)
+		raceWriteSlices(out, start, n)
+	}
+	switch len(in) {
+	case 1:
+		switch len(out) {
+		case 1:
+			mulNeon_1x1Xor(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon_1x2Xor(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon_1x3Xor(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon_1x4Xor(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon_1x5Xor(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon_1x6Xor(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon_1x7Xor(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon_1x8Xor(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon_1x9Xor(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon_1x10Xor(matrix, in, out, start, n)
+			return n
+		}
+	case 2:
+		switch len(out) {
+		case 1:
+			mulNeon_2x1Xor(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon_2x2Xor(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon_2x3Xor(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon_2x4Xor(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon_2x5Xor(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon_2x6Xor(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon_2x7Xor(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon_2x8Xor(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon_2x9Xor(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon_2x10Xor(matrix, in, out, start, n)
+			return n
+		}
+	case 3:
+		switch len(out) {
+		case 1:
+			mulNeon_3x1Xor(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon_3x2Xor(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon_3x3Xor(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon_3x4Xor(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon_3x5Xor(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon_3x6Xor(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon_3x7Xor(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon_3x8Xor(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon_3x9Xor(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon_3x10Xor(matrix, in, out, start, n)
+			return n
+		}
+	case 4:
+		switch len(out) {
+		case 1:
+			mulNeon_4x1Xor(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon_4x2Xor(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon_4x3Xor(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon_4x4Xor(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon_4x5Xor(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon_4x6Xor(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon_4x7Xor(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon_4x8Xor(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon_4x9Xor(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon_4x10Xor(matrix, in, out, start, n)
+			return n
+		}
+	case 5:
+		switch len(out) {
+		case 1:
+			mulNeon_5x1Xor(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon_5x2Xor(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon_5x3Xor(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon_5x4Xor(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon_5x5Xor(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon_5x6Xor(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon_5x7Xor(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon_5x8Xor(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon_5x9Xor(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon_5x10Xor(matrix, in, out, start, n)
+			return n
+		}
+	case 6:
+		switch len(out) {
+		case 1:
+			mulNeon_6x1Xor(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon_6x2Xor(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon_6x3Xor(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon_6x4Xor(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon_6x5Xor(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon_6x6Xor(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon_6x7Xor(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon_6x8Xor(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon_6x9Xor(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon_6x10Xor(matrix, in, out, start, n)
+			return n
+		}
+	case 7:
+		switch len(out) {
+		case 1:
+			mulNeon_7x1Xor(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon_7x2Xor(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon_7x3Xor(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon_7x4Xor(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon_7x5Xor(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon_7x6Xor(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon_7x7Xor(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon_7x8Xor(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon_7x9Xor(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon_7x10Xor(matrix, in, out, start, n)
+			return n
+		}
+	case 8:
+		switch len(out) {
+		case 1:
+			mulNeon_8x1Xor(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon_8x2Xor(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon_8x3Xor(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon_8x4Xor(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon_8x5Xor(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon_8x6Xor(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon_8x7Xor(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon_8x8Xor(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon_8x9Xor(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon_8x10Xor(matrix, in, out, start, n)
+			return n
+		}
+	case 9:
+		switch len(out) {
+		case 1:
+			mulNeon_9x1Xor(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon_9x2Xor(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon_9x3Xor(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon_9x4Xor(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon_9x5Xor(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon_9x6Xor(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon_9x7Xor(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon_9x8Xor(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon_9x9Xor(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon_9x10Xor(matrix, in, out, start, n)
+			return n
+		}
+	case 10:
+		switch len(out) {
+		case 1:
+			mulNeon_10x1Xor(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon_10x2Xor(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon_10x3Xor(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon_10x4Xor(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon_10x5Xor(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon_10x6Xor(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon_10x7Xor(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon_10x8Xor(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon_10x9Xor(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon_10x10Xor(matrix, in, out, start, n)
+			return n
+		}
+	}
+	panic(fmt.Sprintf("ARM NEON: unhandled size: %dx%d", len(in), len(out)))
+}
+
+func galMulSlicesNeon3(matrix []byte, in, out [][]byte, start, stop int) int {
+	n := (stop - start) & (maxInt - (neonBlock - 1))
+	if n == 0 {
+		return 0
+	}
+	if raceEnabled {
+		raceReadSlices(in, start, n)
+		raceWriteSlices(out, start, n)
+	}
+	switch len(in) {
+	case 1:
+		switch len(out) {
+		case 1:
+			mulNeon3_1x1(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon3_1x2(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon3_1x3(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon3_1x4(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon3_1x5(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon3_1x6(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon3_1x7(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon3_1x8(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon3_1x9(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon3_1x10(matrix, in, out, start, n)
+			return n
+		}
+	case 2:
+		switch len(out) {
+		case 1:
+			mulNeon3_2x1(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon3_2x2(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon3_2x3(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon3_2x4(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon3_2x5(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon3_2x6(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon3_2x7(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon3_2x8(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon3_2x9(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon3_2x10(matrix, in, out, start, n)
+			return n
+		}
+	case 3:
+		switch len(out) {
+		case 1:
+			mulNeon3_3x1(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon3_3x2(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon3_3x3(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon3_3x4(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon3_3x5(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon3_3x6(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon3_3x7(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon3_3x8(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon3_3x9(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon3_3x10(matrix, in, out, start, n)
+			return n
+		}
+	case 4:
+		switch len(out) {
+		case 1:
+			mulNeon3_4x1(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon3_4x2(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon3_4x3(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon3_4x4(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon3_4x5(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon3_4x6(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon3_4x7(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon3_4x8(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon3_4x9(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon3_4x10(matrix, in, out, start, n)
+			return n
+		}
+	case 5:
+		switch len(out) {
+		case 1:
+			mulNeon3_5x1(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon3_5x2(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon3_5x3(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon3_5x4(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon3_5x5(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon3_5x6(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon3_5x7(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon3_5x8(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon3_5x9(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon3_5x10(matrix, in, out, start, n)
+			return n
+		}
+	case 6:
+		switch len(out) {
+		case 1:
+			mulNeon3_6x1(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon3_6x2(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon3_6x3(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon3_6x4(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon3_6x5(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon3_6x6(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon3_6x7(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon3_6x8(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon3_6x9(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon3_6x10(matrix, in, out, start, n)
+			return n
+		}
+	case 7:
+		switch len(out) {
+		case 1:
+			mulNeon3_7x1(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon3_7x2(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon3_7x3(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon3_7x4(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon3_7x5(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon3_7x6(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon3_7x7(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon3_7x8(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon3_7x9(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon3_7x10(matrix, in, out, start, n)
+			return n
+		}
+	case 8:
+		switch len(out) {
+		case 1:
+			mulNeon3_8x1(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon3_8x2(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon3_8x3(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon3_8x4(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon3_8x5(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon3_8x6(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon3_8x7(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon3_8x8(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon3_8x9(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon3_8x10(matrix, in, out, start, n)
+			return n
+		}
+	case 9:
+		switch len(out) {
+		case 1:
+			mulNeon3_9x1(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon3_9x2(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon3_9x3(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon3_9x4(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon3_9x5(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon3_9x6(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon3_9x7(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon3_9x8(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon3_9x9(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon3_9x10(matrix, in, out, start, n)
+			return n
+		}
+	case 10:
+		switch len(out) {
+		case 1:
+			mulNeon3_10x1(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon3_10x2(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon3_10x3(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon3_10x4(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon3_10x5(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon3_10x6(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon3_10x7(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon3_10x8(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon3_10x9(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon3_10x10(matrix, in, out, start, n)
+			return n
+		}
+	}
+	panic(fmt.Sprintf("ARM NEON: unhandled size: %dx%d", len(in), len(out)))
+}
+
+func galMulSlicesNeon3Xor(matrix []byte, in, out [][]byte, start, stop int) int {
+	n := (stop - start) & (maxInt - (neonBlock - 1))
+	if n == 0 {
+		return 0
+	}
+	if raceEnabled {
+		raceReadSlices(in, start, n)
+		raceWriteSlices(out, start, n)
+	}
+	switch len(in) {
+	case 1:
+		switch len(out) {
+		case 1:
+			mulNeon3_1x1Xor(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon3_1x2Xor(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon3_1x3Xor(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon3_1x4Xor(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon3_1x5Xor(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon3_1x6Xor(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon3_1x7Xor(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon3_1x8Xor(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon3_1x9Xor(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon3_1x10Xor(matrix, in, out, start, n)
+			return n
+		}
+	case 2:
+		switch len(out) {
+		case 1:
+			mulNeon3_2x1Xor(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon3_2x2Xor(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon3_2x3Xor(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon3_2x4Xor(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon3_2x5Xor(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon3_2x6Xor(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon3_2x7Xor(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon3_2x8Xor(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon3_2x9Xor(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon3_2x10Xor(matrix, in, out, start, n)
+			return n
+		}
+	case 3:
+		switch len(out) {
+		case 1:
+			mulNeon3_3x1Xor(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon3_3x2Xor(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon3_3x3Xor(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon3_3x4Xor(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon3_3x5Xor(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon3_3x6Xor(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon3_3x7Xor(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon3_3x8Xor(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon3_3x9Xor(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon3_3x10Xor(matrix, in, out, start, n)
+			return n
+		}
+	case 4:
+		switch len(out) {
+		case 1:
+			mulNeon3_4x1Xor(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon3_4x2Xor(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon3_4x3Xor(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon3_4x4Xor(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon3_4x5Xor(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon3_4x6Xor(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon3_4x7Xor(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon3_4x8Xor(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon3_4x9Xor(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon3_4x10Xor(matrix, in, out, start, n)
+			return n
+		}
+	case 5:
+		switch len(out) {
+		case 1:
+			mulNeon3_5x1Xor(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon3_5x2Xor(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon3_5x3Xor(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon3_5x4Xor(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon3_5x5Xor(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon3_5x6Xor(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon3_5x7Xor(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon3_5x8Xor(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon3_5x9Xor(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon3_5x10Xor(matrix, in, out, start, n)
+			return n
+		}
+	case 6:
+		switch len(out) {
+		case 1:
+			mulNeon3_6x1Xor(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon3_6x2Xor(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon3_6x3Xor(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon3_6x4Xor(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon3_6x5Xor(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon3_6x6Xor(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon3_6x7Xor(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon3_6x8Xor(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon3_6x9Xor(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon3_6x10Xor(matrix, in, out, start, n)
+			return n
+		}
+	case 7:
+		switch len(out) {
+		case 1:
+			mulNeon3_7x1Xor(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon3_7x2Xor(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon3_7x3Xor(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon3_7x4Xor(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon3_7x5Xor(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon3_7x6Xor(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon3_7x7Xor(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon3_7x8Xor(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon3_7x9Xor(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon3_7x10Xor(matrix, in, out, start, n)
+			return n
+		}
+	case 8:
+		switch len(out) {
+		case 1:
+			mulNeon3_8x1Xor(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon3_8x2Xor(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon3_8x3Xor(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon3_8x4Xor(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon3_8x5Xor(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon3_8x6Xor(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon3_8x7Xor(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon3_8x8Xor(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon3_8x9Xor(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon3_8x10Xor(matrix, in, out, start, n)
+			return n
+		}
+	case 9:
+		switch len(out) {
+		case 1:
+			mulNeon3_9x1Xor(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon3_9x2Xor(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon3_9x3Xor(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon3_9x4Xor(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon3_9x5Xor(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon3_9x6Xor(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon3_9x7Xor(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon3_9x8Xor(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon3_9x9Xor(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon3_9x10Xor(matrix, in, out, start, n)
+			return n
+		}
+	case 10:
+		switch len(out) {
+		case 1:
+			mulNeon3_10x1Xor(matrix, in, out, start, n)
+			return n
+		case 2:
+			mulNeon3_10x2Xor(matrix, in, out, start, n)
+			return n
+		case 3:
+			mulNeon3_10x3Xor(matrix, in, out, start, n)
+			return n
+		case 4:
+			mulNeon3_10x4Xor(matrix, in, out, start, n)
+			return n
+		case 5:
+			mulNeon3_10x5Xor(matrix, in, out, start, n)
+			return n
+		case 6:
+			mulNeon3_10x6Xor(matrix, in, out, start, n)
+			return n
+		case 7:
+			mulNeon3_10x7Xor(matrix, in, out, start, n)
+			return n
+		case 8:
+			mulNeon3_10x8Xor(matrix, in, out, start, n)
+			return n
+		case 9:
+			mulNeon3_10x9Xor(matrix, in, out, start, n)
+			return n
+		case 10:
+			mulNeon3_10x10Xor(matrix, in, out, start, n)
+			return n
+		}
+	}
+	panic(fmt.Sprintf("ARM NEON: unhandled size: %dx%d", len(in), len(out)))
+}

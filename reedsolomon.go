@@ -953,48 +953,52 @@ func (r *reedSolomon) codeSomeShards(matrixRows, inputs, outputs [][]byte, byteC
 		}
 		r.putTmpSlice(m)
 		end = len(inputs[0])
-	} else if galMulGen, galMulGenXor, ok := r.hasCodeGen(byteCount, codeGenMaxInputs, codeGenMaxOutputs); len(inputs)+len(outputs) > codeGenMinShards && ok {
-		var gfni [codeGenMaxInputs * codeGenMaxOutputs]uint64
-		end = len(inputs[0])
-		inIdx := 0
-		m := r.getTmpSlice()
-		defer r.putTmpSlice(m)
-		ins := inputs
-		for len(ins) > 0 {
-			inPer := ins
-			if len(inPer) > codeGenMaxInputs {
-				inPer = inPer[:codeGenMaxInputs]
-			}
-			outs := outputs
-			outIdx := 0
-			for len(outs) > 0 {
-				outPer := outs
-				if len(outPer) > codeGenMaxOutputs {
-					outPer = outPer[:codeGenMaxOutputs]
+	} else if len(inputs)+len(outputs) > codeGenMinShards {
+		galMulGFNI, galMulGFNIXor, useGFNI := r.canGFNI(byteCount, codeGenMaxInputs, codeGenMaxOutputs)
+		galMulGen, galMulGenXor, useCodeGen := r.hasCodeGen(byteCount, codeGenMaxInputs, codeGenMaxOutputs)
+		if useGFNI || useCodeGen {
+			var gfni [codeGenMaxInputs * codeGenMaxOutputs]uint64
+			end = len(inputs[0])
+			inIdx := 0
+			m := r.getTmpSlice()
+			defer r.putTmpSlice(m)
+			ins := inputs
+			for len(ins) > 0 {
+				inPer := ins
+				if len(inPer) > codeGenMaxInputs {
+					inPer = inPer[:codeGenMaxInputs]
 				}
-				if useGFNI {
-					m := genGFNIMatrix(matrixRows[outIdx:], len(inPer), inIdx, len(outPer), gfni[:])
-					if inIdx == 0 && clear {
-						start = (*galMulGFNI)(m, inPer, outPer, 0, byteCount)
-					} else {
-						start = (*galMulGFNIXor)(m, inPer, outPer, 0, byteCount)
+				outs := outputs
+				outIdx := 0
+				for len(outs) > 0 {
+					outPer := outs
+					if len(outPer) > codeGenMaxOutputs {
+						outPer = outPer[:codeGenMaxOutputs]
 					}
-				} else {
-					m = genCodeGenMatrix(matrixRows[outIdx:], len(inPer), inIdx, len(outPer), r.o.vectorLength, m)
-					if inIdx == 0 && clear {
-						start = (*galMulGen)(m, inPer, outPer, 0, byteCount)
+					if useGFNI {
+						m := genGFNIMatrix(matrixRows[outIdx:], len(inPer), inIdx, len(outPer), gfni[:])
+						if inIdx == 0 && clear {
+							start = (*galMulGFNI)(m, inPer, outPer, 0, byteCount)
+						} else {
+							start = (*galMulGFNIXor)(m, inPer, outPer, 0, byteCount)
+						}
 					} else {
-						start = (*galMulGenXor)(m, inPer, outPer, 0, byteCount)
+						m = genCodeGenMatrix(matrixRows[outIdx:], len(inPer), inIdx, len(outPer), r.o.vectorLength, m)
+						if inIdx == 0 && clear {
+							start = (*galMulGen)(m, inPer, outPer, 0, byteCount)
+						} else {
+							start = (*galMulGenXor)(m, inPer, outPer, 0, byteCount)
+						}
 					}
+					outIdx += len(outPer)
+					outs = outs[len(outPer):]
 				}
-				outIdx += len(outPer)
-				outs = outs[len(outPer):]
+				inIdx += len(inPer)
+				ins = ins[len(inPer):]
 			}
-			inIdx += len(inPer)
-			ins = ins[len(inPer):]
-		}
-		if start >= end {
-			return
+			if start >= end {
+				return
+			}
 		}
 	}
 	for start < len(inputs[0]) {

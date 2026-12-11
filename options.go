@@ -23,6 +23,7 @@ type options struct {
 	useSSSE3,
 	useSSE2,
 	useNEON,
+	useSHA3,
 	useSVE bool
 	vectorLength int
 	skip2B       bool
@@ -58,9 +59,14 @@ var defaultOptions = options{
 	useAvx512GFNI: cpuid.CPU.Supports(cpuid.AVX512F, cpuid.GFNI, cpuid.AVX512DQ),
 	useAvxGNFI:    cpuid.CPU.Supports(cpuid.AVX, cpuid.GFNI),
 	useNEON:       cpuid.CPU.Supports(cpuid.ASIMD),
+	useSHA3:       cpuid.CPU.Supports(cpuid.ASIMD, cpuid.SHA3),
 	useSVE:        cpuid.CPU.Supports(cpuid.SVE),
 	vectorLength:  32, // default vector length is 32 bytes (256 bits) for AVX2 code gen
 }
+
+// sveVectorLength is the SVE vector length in bytes if the SVE kernels can run on this CPU,
+// and 0 otherwise. The init function of galois_arm64.go sets it.
+var sveVectorLength int
 
 // leopardMode controls the use of leopard GF in encoding and decoding.
 type leopardMode int
@@ -250,6 +256,7 @@ func WithNEON(enabled bool) Option {
 	return func(o *options) {
 		o.useNEON = enabled && defaultOptions.useNEON
 		if !o.useNEON {
+			o.useSHA3 = false
 			o.useSVE = false
 			o.vectorLength = 32
 		}
@@ -258,13 +265,14 @@ func WithNEON(enabled bool) Option {
 
 // WithSVE allows to enable/disable SVE instructions.
 // If not set, SVE will be turned on or off automatically based on CPU ID information.
+// With 128-bit SVE vectors, NEON runs unless SVE is enabled here, because NEON is faster.
 // Enabling has no effect if the CPU does not support it.
 func WithSVE(enabled bool) Option {
 	return func(o *options) {
-		o.useSVE = enabled && defaultOptions.useSVE
+		o.useSVE = enabled && sveVectorLength > 0
 		// SVE uses the hardware vector length, everything else wants 32 byte tables.
 		if o.useSVE {
-			o.vectorLength = defaultOptions.vectorLength
+			o.vectorLength = sveVectorLength
 		} else {
 			o.vectorLength = 32
 		}
@@ -417,6 +425,9 @@ func (o *options) cpuOptions() string {
 		res = append(res, "ARM+SVE")
 	} else if o.useNEON {
 		res = append(res, "ARM+NEON")
+	}
+	if o.useSHA3 {
+		res = append(res, "ARM+SHA3")
 	}
 	if len(res) == 0 {
 		return "pure Go"

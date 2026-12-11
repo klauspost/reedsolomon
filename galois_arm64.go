@@ -13,13 +13,50 @@ func galMulNEON(low, high, in, out []byte)
 //go:noescape
 func galMulXorNEON(low, high, in, out []byte)
 
+//go:noescape
+func ifftDIT2NEON(x, y []byte, table *[128]uint8)
+
+//go:noescape
+func fftDIT2NEON(x, y []byte, table *[128]uint8)
+
+//go:noescape
+func mulgf16NEON(x, y []byte, table *[128]uint8)
+
+//go:noescape
+func mulgf16XorNEON(x, y []byte, table *[128]uint8)
+
+//go:noescape
+func ifftDIT2NEON3(x, y []byte, table *[128]uint8)
+
+//go:noescape
+func fftDIT2NEON3(x, y []byte, table *[128]uint8)
+
+//go:noescape
+func mulgf16XorNEON3(x, y []byte, table *[128]uint8)
+
+//go:noescape
+func mulgf16NEON3(x, y []byte, table *[128]uint8)
+
+// leopardNEON reports whether the GF(2^16) NEON kernels can be used. They
+// consume whole 64-byte blocks; shards, chunks and LowLevel inputs are
+// multiples of 64 bytes.
+func leopardNEON(o *options) bool {
+	return o.useNEON && multiply256LUT != nil
+}
+
 func getVectorLength() (vl, pl uint64)
 
 func init() {
 	if defaultOptions.useSVE {
 		if vl, _ := getVectorLength(); vl <= 256 {
 			// set vector length in bytes
-			defaultOptions.vectorLength = int(vl) >> 3
+			sveVectorLength = int(vl) >> 3
+			if vl <= 128 {
+				// NEON is faster than SVE with 128-bit vectors. WithSVE(true) still selects SVE.
+				defaultOptions.useSVE = false
+			} else {
+				defaultOptions.vectorLength = sveVectorLength
+			}
 		} else {
 			// disable SVE for hardware implementatons over 256 bits (only know to be Fujitsu A64FX atm)
 			defaultOptions.useSVE = false
@@ -96,6 +133,19 @@ func fftDIT48(work [][]byte, dist int, log_m01, log_m23, log_m02 ffe8, o *option
 
 // 2-way butterfly forward
 func fftDIT2(x, y []byte, log_m ffe, o *options) {
+	if leopardNEON(o) {
+		done := len(x) &^ 63
+		if raceEnabled {
+			raceWriteSlice(x[:done])
+			raceWriteSlice(y[:done])
+		}
+		if o.useSHA3 {
+			fftDIT2NEON3(x[:done], y[:done], &multiply256LUT[log_m])
+		} else {
+			fftDIT2NEON(x[:done], y[:done], &multiply256LUT[log_m])
+		}
+		return
+	}
 	// Reference version:
 	refMulAdd(x, y, log_m)
 	// 64 byte aligned, always full.
@@ -111,6 +161,19 @@ func fftDIT28(x, y []byte, log_m ffe8, o *options) {
 
 // 2-way butterfly
 func ifftDIT2(x, y []byte, log_m ffe, o *options) {
+	if leopardNEON(o) {
+		done := len(x) &^ 63
+		if raceEnabled {
+			raceWriteSlice(x[:done])
+			raceWriteSlice(y[:done])
+		}
+		if o.useSHA3 {
+			ifftDIT2NEON3(x[:done], y[:done], &multiply256LUT[log_m])
+		} else {
+			ifftDIT2NEON(x[:done], y[:done], &multiply256LUT[log_m])
+		}
+		return
+	}
 	// 64 byte aligned, always full.
 	xorSliceNEON(x, y)
 	// Reference version:
@@ -125,14 +188,55 @@ func ifftDIT28(x, y []byte, log_m ffe8, o *options) {
 }
 
 func mulgf16(x, y []byte, log_m ffe, o *options) {
+	if leopardNEON(o) {
+		done := len(x) &^ 63
+		if raceEnabled {
+			raceReadSlice(y[:done])
+			raceWriteSlice(x[:done])
+		}
+		if o.useSHA3 {
+			mulgf16NEON3(x[:done], y[:done], &multiply256LUT[log_m])
+		} else {
+			mulgf16NEON(x[:done], y[:done], &multiply256LUT[log_m])
+		}
+		return
+	}
 	refMul(x, y, log_m)
 }
 
 func mulgf16Xor8(scalars *[8]uint16, in []byte, outs *[8][]byte, o *options) {
-	refMulAdd8x(scalars, in, outs)
+	if !leopardNEON(o) {
+		refMulAdd8x(scalars, in, outs)
+		return
+	}
+	// The scalars are applied one block of in at a time, from a copy, so an
+	// output aliasing in can't change the input of later scalars, and the
+	// block stays in L1 across the 8 scalars.
+	var buf [1024]byte
+	for off := 0; off < len(in); off += len(buf) {
+		blk := buf[:copy(buf[:], in[off:])]
+		for k, c := range scalars {
+			if c != 0 {
+				mulgf16Xor(outs[k][off:off+len(blk)], blk, logLUT[ffe(c)], o)
+			}
+		}
+	}
 }
 
 func mulgf16Xor(x, y []byte, log_m ffe, o *options) {
+	if leopardNEON(o) {
+		done := len(x) &^ 63
+		if raceEnabled {
+			raceReadSlice(y[:done])
+			raceWriteSlice(x[:done])
+		}
+		if o.useSHA3 {
+			mulgf16XorNEON3(x[:done], y[:done], &multiply256LUT[log_m])
+		} else {
+			mulgf16XorNEON(x[:done], y[:done], &multiply256LUT[log_m])
+		}
+		return
+	}
 	refMulAdd(x, y, log_m)
 }
 
