@@ -4,20 +4,17 @@
 // and prints an FNV-1a-64 digest of the parity shards for every case. Every ISA backend the
 // build supports must produce the same digest.
 //
-// Build against cheetah v1.1.0 (6ec66729c2a00769744c80d5d1c86445b14bcdff), e.g. the scalar-only
+// Build against cheetah v2.1.0 (99383d013ca974aad82ab524697254e96ca796ac), e.g. the scalar-only
 // build:
 //
 //	g++ -std=c++20 -O2 -I$CHEETAH/include -I$CHEETAH/src/internal testdata/cheetah_vectors.cpp \
 //	    $CHEETAH/src/cheetah_cpu.cpp $CHEETAH/src/cheetah.cpp $CHEETAH/src/internal/core/topology.cpp \
-//	    $CHEETAH/src/internal/regime2a/r2a_math.cpp $CHEETAH/src/internal/regime2a/regime2a_factory.cpp \
-//	    $CHEETAH/src/internal/regime2a/variant3a_codec.cpp $CHEETAH/src/internal/regime2a/variant3b_codec.cpp \
-//	    $CHEETAH/src/internal/regime2a/variant4b_codec.cpp $CHEETAH/src/internal/regime2a/variant4c_codec.cpp \
 //	    $CHEETAH/src/internal/regime2b/regime2b_tower_lch32.cpp \
 //	    $CHEETAH/src/internal/portable/portable_codecs.cpp $CHEETAH/src/internal/portable/kernels_scalar.cpp \
 //	    $CHEETAH/src/internal/shard_ec/shard_ec.cpp
 //
-// Add -DCHEETAH_HAS_X86_SIMD=1 and the x86 sources from CMakeLists.txt (with their per-file
-// -mavx2 -mgfni / -mssse3 flags) to also cross-check the SIMD engines.
+// Add -DCHEETAH_HAS_X86_SIMD=1 -DCHEETAH_HAS_AVX512_GFNI=1 and the x86 sources from
+// CMakeLists.txt (with their per-file flags) to also cross-check the SIMD engines.
 
 #include <cstdint>
 #include <cstdio>
@@ -110,7 +107,8 @@ int main() {
         std::fprintf(stderr, "cheetah_init failed\n");
         return 1;
     }
-    const CheetahCpuIsa isas[] = {CHEETAH_ISA_SSSE3, CHEETAH_ISA_AVX2, CHEETAH_ISA_AVX2_GFNI, CHEETAH_ISA_NEON};
+    const CheetahCpuIsa isas[] = {CHEETAH_ISA_SSSE3, CHEETAH_ISA_AVX2, CHEETAH_ISA_AVX2_GFNI, CHEETAH_ISA_AVX512_GFNI,
+                                  CHEETAH_ISA_NEON};
     for (const Case& c : kCases) {
         uint64_t ref = 0;
         if (!digest(c, CHEETAH_ISA_SCALAR, ref)) {

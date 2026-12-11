@@ -1499,6 +1499,13 @@ func (r *cheetahTower) chSplit(size, slabRows int) (g, tile int) {
 		// their lower levels in cache anyway. Slabs never exceed half of L3.
 		t := max(l2/2/slabRows, l1/16)
 		t = min(t, l3/2/slabRows, len(chZeroRow))
+		if slabRows*t > l3/g {
+			// Slabs that do not fit in L3 together measured 2-3x slower with several
+			// goroutines, so each slab stays in its goroutine's L2 share then. Wider tiles
+			// than about L1D/96 measured no faster in that case.
+			l1Core, _, _ := chCaches(1)
+			t = min(l2/slabRows, l1Core/96)
+		}
 		tile = min(max(t&^63, 64), per)
 	}
 	return g, tile
@@ -1733,35 +1740,63 @@ func chInit() {
 func chWalshKernel(d int) []uint16 {
 	w := &chWalsh[d]
 	w.once.Do(func() {
-		k := make([]uint16, 1<<d)
-		copy(k, chPointLog[:1<<d])
-		chFWHT(k)
+		t := make([]uint32, 1<<d)
+		for i := range t {
+			t[i] = uint32(chPointLog[i])
+		}
+		chFWHT(t)
 		inv := uint32(65536>>d) % chModulus
-		for i, v := range k {
-			k[i] = uint16(uint32(v) * inv % chModulus)
+		k := make([]uint16, len(t))
+		for i, v := range t {
+			k[i] = uint16(v * inv % chModulus)
 		}
 		w.k = k
 	})
 	return w.k
 }
 
-// chFWHT is an unnormalized Walsh-Hadamard transform over Z/65535.
-func chFWHT(d []uint16) {
+// chFWHT is an unnormalized Walsh-Hadamard transform over Z/65535 of up to 65536 values below
+// 65536, reduced to [0, 65535) at the end only: a stage at most doubles the bound, which stays
+// within a uint32. Stages run in pairs to halve the passes.
+func chFWHT(d []uint32) {
 	n := len(d)
-	for dist := 1; dist < n; dist <<= 1 {
-		for base := 0; base < n; base += dist << 1 {
-			for j := base; j < base+dist; j++ {
-				a, b := uint32(d[j]), uint32(d[j+dist])
-				s := a + b
-				if s >= chModulus {
-					s -= chModulus
-				}
-				if a < b {
-					a += chModulus
-				}
-				d[j], d[j+dist] = uint16(s), uint16(a-b)
+	bound := uint32(chModulus)
+	dist := 1
+	if n >= 4 {
+		b1, b2 := bound, 2*bound
+		for i := 0; i+4 <= n; i += 4 {
+			v := d[i : i+4 : i+4]
+			s0, d0 := v[0]+v[1], v[0]-v[1]+b1
+			s1, d1 := v[2]+v[3], v[2]-v[3]+b1
+			v[0], v[1], v[2], v[3] = s0+s1, d0+d1, s0-s1+b2, d0-d1+b2
+		}
+		bound, dist = 4*bound, 4
+	}
+	for ; dist*4 <= n; dist <<= 2 {
+		b1, b2 := bound, 2*bound
+		for base := 0; base < n; base += dist << 2 {
+			x0 := d[base : base+dist]
+			x1 := d[base+dist : base+2*dist][:len(x0)]
+			x2 := d[base+2*dist : base+3*dist][:len(x0)]
+			x3 := d[base+3*dist : base+4*dist][:len(x0)]
+			for j, a := range x0 {
+				b, c, e := x1[j], x2[j], x3[j]
+				s0, d0 := a+b, a-b+b1
+				s1, d1 := c+e, c-e+b1
+				x0[j], x1[j], x2[j], x3[j] = s0+s1, d0+d1, s0-s1+b2, d0-d1+b2
 			}
 		}
+		bound <<= 2
+	}
+	if dist < n {
+		x, y := d[:dist], d[dist:2*dist]
+		for j, a := range x {
+			b := y[j]
+			x[j], y[j] = a+b, a-b+bound
+		}
+	}
+	for i, v := range d {
+		d[i] = v % chModulus
 	}
 }
 
@@ -1793,18 +1828,21 @@ func chLocatorLogs(erased []bool, d int, out []uint16) {
 		}
 		return
 	}
+	t := make([]uint32, n)
 	for i, e := range erased[:n] {
-		out[i] = 0
 		if e {
-			out[i] = 1
+			t[i] = 1
 		}
 	}
-	chFWHT(out[:n])
+	chFWHT(t)
 	k := chWalshKernel(d)
-	for i, v := range out[:n] {
-		out[i] = uint16(uint32(v) * uint32(k[i]) % chModulus)
+	for i, v := range t {
+		t[i] = v * uint32(k[i]) % chModulus
 	}
-	chFWHT(out[:n])
+	chFWHT(t)
+	for i, v := range t {
+		out[i] = uint16(v)
+	}
 }
 
 // chSlab is a goroutine's scratch: contiguous rows of n bytes, n a multiple of 64.
