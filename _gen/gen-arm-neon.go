@@ -8,588 +8,286 @@ import (
 	"bytes"
 	"fmt"
 	"log"
+	"math/bits"
 	"os"
-	"regexp"
-	"strconv"
 	"strings"
 )
 
-func convert2Neon(asmBuf *bytes.Buffer, lines []string) {
-
-	asmF := func(format string, args ...any) {
-		(*asmBuf).WriteString(fmt.Sprintf(format, args...))
-	}
-
-	reAddrMode := regexp.MustCompile(`\[(.*?)\]`) // regexp to match content between square brackets
-
-	getZregister := func(reg string) int {
-		if reg[0] == 'z' {
-			reg = strings.NewReplacer(",", "", ".d", "", ".b", "", "[0]", "").Replace(reg[1:])
-			num, err := strconv.Atoi(reg)
-			if err != nil {
-				panic(err)
-			}
-			return num
-		}
-		return -1
-	}
-
-	getXregister := func(reg string) int {
-		if reg[0] == 'x' {
-			reg = strings.ReplaceAll(reg, ",", "")
-			num, err := strconv.Atoi(reg[1:])
-			if err != nil {
-				panic(err)
-			}
-			return num
-		}
-		return -1
-	}
-
-	getHashImm := func(imm string) int {
-		if imm[0] == '#' {
-			num, err := strconv.Atoi(imm[1:])
-			if err != nil {
-				panic(err)
-			}
-			return num
-		} else {
-			panic("bad immediate")
-		}
-	}
-
-	parseAddrModeMulVl := func(addrMode string) string {
-		addrMode = strings.NewReplacer("[", "", "]", "").Replace(addrMode)
-		f := strings.Fields(addrMode)
-		xn, offset := getXregister(f[0]), ""
-		if len(f) > 1 {
-			if len(f) == 4 && f[2] == "MUL" && f[3] == "VL" {
-				num, err := strconv.Atoi(strings.NewReplacer("#", "", ",", "").Replace(f[1]))
-				if err != nil {
-					panic(err)
-				}
-				offset = fmt.Sprintf("%d", num*32)
-			} else {
-				panic("bad addressing mode")
-			}
-		}
-
-		return fmt.Sprintf("%s(R%d)", offset, xn)
-	}
-
-	parseAddrModeIndexed := func(addrMode string) (string, string) {
-		addrMode = strings.NewReplacer("[", "", "]", "").Replace(addrMode)
-		f := strings.Fields(addrMode)
-		regbase := getXregister(f[0])
-		regshifted := getXregister(f[1])
-		shift := getHashImm(f[3])
-		return fmt.Sprintf("(R%d)", regbase), fmt.Sprintf("R%d<<%d", regshifted, shift)
-	}
-
-	for _, line := range lines {
-		if strings.Contains(line, " // ldr z") {
-			if matches := reAddrMode.FindAllStringSubmatch(line, -1); len(matches) == 1 {
-				line = strings.ReplaceAll(line, matches[0][0], "ADDRMODE")
-				f := strings.Fields(line)
-				zd := getZregister(f[len(f)-2])
-				var am string
-				{ // HACK: ignore offset since we're fixating it at 32
-					baseReg, _, _ := strings.Cut(matches[0][0], ",")
-					am = parseAddrModeMulVl(baseReg)
-				}
-				asmF("    VLD1.P 32%s, [V%d.B16, V%d.B16]\n", am, zd*2, zd*2+1)
-			} else {
-				panic("bad 'ldr' instrunction")
-			}
-		} else if strings.Contains(line, " // str z") {
-			if matches := reAddrMode.FindAllStringSubmatch(line, -1); len(matches) == 1 {
-				line = strings.ReplaceAll(line, matches[0][0], "ADDRMODE")
-				f := strings.Fields(line)
-				zd := getZregister(f[len(f)-2])
-				var am string
-				{ // HACK: ignore offset since we're fixating it at 32
-					baseReg, _, _ := strings.Cut(matches[0][0], ",")
-					am = parseAddrModeMulVl(baseReg)
-				}
-				asmF("    VST1.P [V%d.D2, V%d.D2], 32%s\n", zd*2, zd*2+1, am)
-			} else {
-				panic("bad 'str' instrunction")
-			}
-		} else if strings.Contains(line, " // ld1d { z") {
-			if matches := reAddrMode.FindAllStringSubmatch(line, -1); len(matches) == 1 {
-				line = strings.ReplaceAll(line, matches[0][0], "ADDRMODE")
-				f := strings.Fields(line)
-				zd := getZregister(f[5])
-				base, shifted := parseAddrModeIndexed(matches[0][0])
-				asmF("    ADD    %s, %s\n", shifted, strings.NewReplacer("(", "", ")", "").Replace(base))
-				asmF("    VLD1   %s, [V%d.B16, V%d.B16]\n", base, zd*2, zd*2+1)
-			} else {
-				panic("bad 'ld1d' instrunction")
-			}
-		} else if strings.Contains(line, " // st1d { z") {
-			if matches := reAddrMode.FindAllStringSubmatch(line, -1); len(matches) == 1 {
-				line = strings.ReplaceAll(line, matches[0][0], "ADDRMODE")
-				f := strings.Fields(line)
-				zd := getZregister(f[5])
-				base, shifted := parseAddrModeIndexed(matches[0][0])
-				asmF("    ADD    %s, %s\n", shifted, strings.NewReplacer("(", "", ")", "").Replace(base))
-				asmF("    VST1   [V%d.D2, V%d.D2], %s\n", zd*2, zd*2+1, base)
-			} else {
-				panic("bad 'st1d' instrunction")
-			}
-		} else if strings.Contains(line, " // lsr z") {
-			f := strings.Fields(line)
-			zd := getZregister(f[len(f)-3])
-			zn := getZregister(f[len(f)-2])
-			imm := getHashImm(f[len(f)-1])
-			asmF("    VUSHR  $%d, V%d.B16, V%d.B16\n", imm, zn*2, zd*2)
-			asmF("    VUSHR  $%d, V%d.B16, V%d.B16\n", imm, zn*2+1, zd*2+1)
-		} else if strings.Contains(line, " // and z") {
-			f := strings.Fields(line)
-			zd := getZregister(f[len(f)-3])
-			zn := getZregister(f[len(f)-2])
-			zn2 := getZregister(f[len(f)-1])
-			asmF("    VAND   V%d.B16, V%d.B16, V%d.B16\n", zn2*2, zn*2, zd*2)
-			asmF("    VAND   V%d.B16, V%d.B16, V%d.B16\n", zn2*2 /*+1*/, zn*2+1, zd*2+1)
-		} else if strings.Contains(line, " // tbl z") {
-			f := strings.Fields(line)
-			zd := getZregister(f[len(f)-3])
-			zn := getZregister(f[len(f)-2])
-			zn2 := getZregister(f[len(f)-1])
-			asmF("    VTBL   V%d.B16, [V%d.B16], V%d.B16\n", zn2*2, zn*2, zd*2)
-			asmF("    VTBL   V%d.B16, [V%d.B16], V%d.B16\n", zn2*2+1, zn*2+1, zd*2+1)
-		} else if strings.Contains(line, " // eor z") {
-			f := strings.Fields(line)
-			zd := getZregister(f[len(f)-3])
-			zn := getZregister(f[len(f)-2])
-			zn2 := getZregister(f[len(f)-1])
-			asmF("    VEOR   V%d.B16, V%d.B16, V%d.B16\n", zn2*2, zn*2, zd*2)
-			asmF("    VEOR   V%d.B16, V%d.B16, V%d.B16\n", zn2*2+1, zn*2+1, zd*2+1)
-		} else if strings.Contains(line, " // mov z") {
-			f := strings.Fields(line)
-			zd := getZregister(f[len(f)-2])
-			xn := getXregister(f[len(f)-1])
-			asmF("    VMOV   R%d, V%d.B[0]\n", xn, zd*2)
-		} else if strings.Contains(line, " // dup z") {
-			f := strings.Fields(line)
-			zd := getZregister(f[len(f)-2])
-			zn := getZregister(f[len(f)-1])
-			asmF("    VDUP   V%d.B[0], V%d.B16\n", zn*2, zd*2)
-		} else if strings.Contains(line, " // add x") {
-			f := strings.Fields(line)
-			xd := getXregister(f[len(f)-3])
-			if xd != getXregister(f[len(f)-2]) {
-				panic("registers don't match")
-			}
-			if f[len(f)-1][0] == '#' {
-				imm := getHashImm(f[len(f)-1])
-				asmF("    ADD    $%d, R%d\n", imm, xd)
-			} else {
-				xn := getXregister(f[len(f)-1])
-				asmF("    ADD    R%d, R%d\n", xn, xd)
-			}
-		} else if strings.Contains(line, " // subs x") {
-			f := strings.Fields(line)
-			xd := getXregister(f[len(f)-3])
-			if xd != getXregister(f[len(f)-2]) {
-				panic("registers don't match")
-			}
-			imm := getHashImm(f[len(f)-1])
-			asmF("    SUBS $%d, R%d\n", imm, xd)
-		} else if strings.Contains(line, " // lsr x") {
-			f := strings.Fields(line)
-			xd := getXregister(f[len(f)-3])
-			if xd != getXregister(f[len(f)-2]) {
-				panic("registers don't match")
-			}
-			imm := getHashImm(f[len(f)-1])
-			asmF("    LSR  $%d, R%d\n", imm, xd)
-		} else if strings.Contains(line, " // tst x") {
-			f := strings.Fields(line)
-			xd := getXregister(f[len(f)-2])
-			xn := getXregister(f[len(f)-1])
-			asmF("    TST  R%d, R%d\n", xn, xd)
-		} else if strings.Contains(line, " // mov x") {
-			f := strings.Fields(line)
-			xd := getXregister(f[len(f)-2])
-			imm := getHashImm(f[len(f)-1])
-			asmF("    MOVD   $%d, R%d\n", imm, xd)
-		} else if strings.HasSuffix(line, ":") ||
-			strings.HasPrefix(line, "    BEQ") ||
-			strings.HasPrefix(line, "    BNE") ||
-			strings.HasPrefix(line, "TEXT ·mulSve") ||
-			strings.HasPrefix(line, "// func mulSve") {
-			line = strings.ReplaceAll(line, "Sve", "Neon")
-			asmF("%s\n", line)
-		} else if strings.Contains(line, "Requires: SVE") {
-			line = strings.ReplaceAll(line, "SVE", "NEON")
-			asmF("%s\n", line)
-		} else if strings.Contains(line, " // ptrue p") {
-			// intentionally drop line
-		} else if strings.HasPrefix(line, "    // ") ||
-			strings.HasPrefix(line, "    MOVD ") ||
-			strings.HasPrefix(line, "    CMP ") ||
-			strings.HasPrefix(line, "    RET") ||
-			len(line) == 0 {
-			asmF("%s\n", line)
-		} else {
-			panic(fmt.Sprintf("convert2Neon unsupported: `%s`", line))
-		}
-	}
+// neonShapes holds, per shape, the vectors coded per loop iteration (1, 2 or 4) and whether the
+// tables are held in registers (h) or loaded in the loop (l). The row is inputs-1, the column
+// outputs-1. This is the per-shape tuning of github.com/HJLebbink/reed-solomon-mlir on
+// Cortex-X925 and Cortex-A725, where it was the same with and without EOR3.
+var neonShapes = [10]string{
+	"2h 2l 2l 2h 2h 2h 2h 4h 2h 2l",
+	"2l 2l 1h 2l 2l 2h 2l 1l 2l 2l",
+	"2l 2l 1h 2l 2l 2l 1h 1l 1l 1l",
+	"2l 2h 2h 2h 1h 1h 1l 1l 1l 1l",
+	"2h 2h 2h 1h 1h 1h 1l 1l 1l 1l",
+	"2h 2h 1h 1h 1h 1l 1l 1l 1l 1l",
+	"2h 2h 1h 1h 1l 1l 1l 1l 1l 1l",
+	"1h 1h 1h 1h 1l 1l 1l 1l 1l 1l",
+	"2h 2h 1h 1l 1l 1l 1l 1l 1l 1l",
+	"2h 2h 1h 1l 1l 1l 1l 1l 1l 1l",
 }
 
-func fixPostIncrementNeon(asmBuf *bytes.Buffer, lines []string) {
+const (
+	neonMaxInputs  = 10
+	neonMaxOutputs = 10
+	// neonBlock is the multiple of bytes the dispatch functions pass to the kernels:
+	// a multiple of the bytes of every kernel's loop iteration.
+	neonBlock = 64
+)
 
-	asmF := func(format string, args ...any) {
-		(*asmBuf).WriteString(fmt.Sprintf(format, args...))
-	}
+// R18 is the platform register, R26-R30 are reserved by Go.
+var (
+	neonInRegs  = [neonMaxInputs]string{"R4", "R5", "R6", "R7", "R8", "R9", "R10", "R11", "R12", "R13"}
+	neonOutRegs = [neonMaxOutputs]string{"R14", "R15", "R16", "R17", "R19", "R20", "R21", "R22", "R23", "R24"}
+)
 
-	const MATRIX_BASE = "matrix_base"
-
-	skipResetMatrixBase := false
-	{
-		routine := strings.Join(lines, "\n")
-		reFramePtr := regexp.MustCompile(`MOVD\s*` + MATRIX_BASE + `\+\d*(\(FP\),\s*R\d*)`)
-
-		if matches := reFramePtr.FindAllStringSubmatch(routine, -1); len(matches) == 1 {
-			framePtrToDest := matches[0][1]
-
-			// check if we're loading into register
-			// more than once from the stack frame
-			// (meaning we overwrite the 'matrix_base' value)
-			escaped := strings.NewReplacer("(", `\(`, ")", `\)`).Replace(framePtrToDest)
-			reSameDest := regexp.MustCompile(`MOVD\s*\w*\+\d*` + escaped)
-			if m := reSameDest.FindAllStringSubmatch(routine, -1); len(m) == 2 {
-				skipResetMatrixBase = true
-			}
-		}
-	}
-
-	isXor := false
-	{
-		routine := strings.Join(lines, "\n")
-		isXor = strings.Count(routine, "Xor(SB)") > 0
-	}
-
-	resetMatrixBaseAtStartOfLoop := ""
-	for i := 0; i < len(lines); i++ {
-
-		if !skipResetMatrixBase {
-			//
-			// Since we are loading with post-increment,
-			// reset register holding matrix array at
-			// start of each loop
-			//
-			if strings.Contains(lines[i], MATRIX_BASE) {
-				resetMatrixBaseAtStartOfLoop = lines[i]
-				continue
-			} else if strings.HasSuffix(lines[i], "_loop:") {
-				asmF("%s\n", lines[i])
-				asmF("%s\n", resetMatrixBaseAtStartOfLoop)
-				resetMatrixBaseAtStartOfLoop = ""
-				continue
-			}
-		}
-
-		//
-		// Remove the explicit ADDition of the
-		// pointer to the shard (since we are already
-		// using post-increments for the loads/stores)
-		//
-		if i < len(lines)-1 &&
-			strings.Contains(lines[i], "32(R") &&
-			strings.Contains(lines[i+1], "ADD") && strings.Contains(lines[i+1], "$32, R") {
-
-			storing := strings.Contains(lines[i], "VST1.P")
-			if storing && isXor {
-				// move post-increment into a "pre-decrement" to offset
-				// post-increment for loading of existing content in case of Xor-case
-				asmF("%s\n", strings.ReplaceAll(lines[i+1], "ADD", "SUB"))
-				asmF("%s\n", lines[i])
-			} else {
-				asmF("%s\n", lines[i])
-				// intentionally skip line with ADD
-			}
-			i += 1
-			continue
-		}
-		if i < len(lines)-2 &&
-			strings.Contains(lines[i], "32(R") &&
-			strings.Contains(lines[i+1], "32(R") &&
-			strings.Contains(lines[i+2], "ADD") && strings.Contains(lines[i+2], "$64, R") {
-
-			storing := strings.Contains(lines[i], "VST1.P") && strings.Contains(lines[i+1], "VST1.P")
-			if storing && isXor {
-				// move post-increment into a "pre-decrement" to offset
-				// post-increment for loading of existing content in case of Xor-case
-				asmF("%s\n", strings.ReplaceAll(lines[i+2], "ADD", "SUB"))
-				asmF("%s\n", lines[i])
-				asmF("%s\n", lines[i+1])
-			} else {
-				asmF("%s\n", lines[i])
-				asmF("%s\n", lines[i+1])
-				// intentionally skip line with ADD
-			}
-			i += 2
-			continue
-		}
-
-		asmF("%s\n", lines[i])
-	}
+type neonKernel struct {
+	inputs, outputs int
+	unroll          int // 16-byte vectors per loop iteration
+	hold            bool
+	eor3, xor       bool
 }
 
-var neonLoadProcessRE = regexp.MustCompile(`// Load and process (32|64) bytes from input ([0-9]+) to ([0-9]+) outputs`)
-
-func neonVectorRegs(line string) (regs []string) {
-	start := strings.Index(line, "[")
-	end := strings.Index(line, "]")
-	if start == -1 || end == -1 || end <= start {
-		return nil
+func (k neonKernel) name() string {
+	s := "mulNeon"
+	if k.eor3 {
+		s += "3"
 	}
-	for f := range strings.SplitSeq(line[start+1:end], ",") {
-		f = strings.TrimSpace(f)
-		if strings.HasPrefix(f, "V") && strings.Contains(f, ".B16") {
-			regs = append(regs, strings.TrimSuffix(f, ".B16"))
-		}
+	s += fmt.Sprintf("_%dx%d", k.inputs, k.outputs)
+	if k.xor {
+		s += "Xor"
 	}
-	return regs
+	return s
 }
 
-func addNeonFirstOutputEorBlock(processed *[]string, block []string, finalBlock bool) {
-	if len(block) == 0 {
-		return
+func vlist(first, n int) string {
+	regs := make([]string, n)
+	for i := range regs {
+		regs[i] = fmt.Sprintf("V%d.B16", first+i)
 	}
-	matches := neonLoadProcessRE.FindStringSubmatch(block[0])
-	if len(matches) != 4 {
-		*processed = append(*processed, block...)
-		return
-	}
+	return strings.Join(regs, ", ")
+}
 
-	bytesPerLoop, err := strconv.Atoi(matches[1])
-	if err != nil {
-		panic(err)
+func (k neonKernel) gen(w *bytes.Buffer) {
+	p := func(format string, a ...any) { fmt.Fprintf(w, "\t"+format+"\n", a...) }
+	u := k.unroll
+	name := k.name()
+	// The loop count is n>>log2(16*u), exact only if 16*u is a power of two dividing neonBlock.
+	if u < 1 || u&(u-1) != 0 || neonBlock%(16*u) != 0 {
+		log.Fatalf("%s: unsupported unroll %d", name, u)
 	}
-	inputIdx, err := strconv.Atoi(matches[2])
-	if err != nil {
-		panic(err)
-	}
-	outputs, err := strconv.Atoi(matches[3])
-	if err != nil {
-		panic(err)
-	}
-	outputRegs := 2
-	if bytesPerLoop == 64 {
-		outputRegs = 4
-	}
+	coeffs := k.inputs * k.outputs
 
-	*processed = append(*processed, block[0])
-
-	i := 1
-	inputRegs := make([]string, 0, outputRegs)
-	preTable := make([]string, 0, len(block))
-	for ; i < len(block); i++ {
-		line := block[i]
-		if strings.Contains(line, "VLD1.P") && strings.Contains(line, "(R2)") {
-			break
+	// V31 holds the nibble mask. V0 up holds the accumulators, the low and high nibbles of one
+	// input, two products, the two tables loaded in the loop and the tables held in registers.
+	// With one input, each output is stored as soon as it is coded, so only one output needs
+	// accumulators and the other registers can hold tables.
+	const mask = 31
+	storeEach := k.inputs == 1
+	if k.outputs*u+2*u+4 > mask && !storeEach {
+		log.Fatalf("%s: accumulators do not fit", name)
+	}
+	acc := 0
+	nAcc := k.outputs * u
+	if storeEach {
+		nAcc = u
+	}
+	lo := acc + nAcc
+	hi := lo + u
+	t0, t1 := hi+u, hi+u+1
+	tl, th := t1+1, t1+2
+	heldReg, held := t1+1, 0
+	if k.hold && heldReg+2*coeffs <= mask {
+		held = coeffs
+	} else {
+		heldReg = th + 1
+		if k.hold {
+			held = (mask - heldReg) / 2
 		}
-		if strings.Contains(line, "VLD1.P") {
-			*processed = append(*processed, line)
-			inputRegs = append(inputRegs, neonVectorRegs(line)...)
-		} else {
-			preTable = append(preTable, line)
-		}
 	}
-	if len(inputRegs) != outputRegs {
-		panic(fmt.Sprintf("unexpected NEON input registers in eor block: got %d, want %d", len(inputRegs), outputRegs))
+	accReg := func(j, x int) int {
+		if storeEach {
+			return acc + x
+		}
+		return acc + j*u + x
+	}
+	offset := func(c int) int { return c * 2 * 32 }
+
+	fmt.Fprintf(w, "// func %s(matrix []byte, in [][]byte, out [][]byte, start int, n int)\n", name)
+	if k.eor3 {
+		fmt.Fprintf(w, "// Requires: NEON, SHA3\n")
+	} else {
+		fmt.Fprintf(w, "// Requires: NEON\n")
+	}
+	fmt.Fprintf(w, "TEXT ·%s(SB), NOSPLIT, $0-88\n", name)
+	p("MOVD n+80(FP), R1")
+	p("LSR  $%d, R1", 4+bits.TrailingZeros(uint(u)))
+	p("CBZ  R1, %s_end", name)
+	p("MOVD matrix_base+0(FP), R0")
+	p("MOVD start+72(FP), R3")
+	p("MOVD in_base+24(FP), R2")
+	for i := range k.inputs {
+		p("MOVD %d(R2), %s", 24*i, neonInRegs[i])
+		p("ADD  R3, %s", neonInRegs[i])
+	}
+	p("MOVD out_base+48(FP), R2")
+	for j := range k.outputs {
+		p("MOVD %d(R2), %s", 24*j, neonOutRegs[j])
+		p("ADD  R3, %s", neonOutRegs[j])
+	}
+	p("VMOVI $15, V%d.B16", mask)
+	for c := range held {
+		p("FMOVQ %d(R0), F%d", offset(c), heldReg+2*c)
+		p("FMOVQ %d(R0), F%d", offset(c)+32, heldReg+2*c+1)
 	}
 
-	if inputIdx == 0 {
-		*processed = append(*processed, "    MOVD   $0, R27")
-		*processed = append(*processed, "    VMOV   R27, V20.B16")
-		for regIdx, src := range inputRegs {
-			*processed = append(*processed, fmt.Sprintf("    VEOR   %s.B16, V20.B16, V%d.B16", src, regIdx))
+	loadInput := func(i int) {
+		p("VLD1.P %d(%s), [%s]", 16*u, neonInRegs[i], vlist(lo, u))
+		for x := range u {
+			p("VUSHR $4, V%d.B16, V%d.B16", lo+x, hi+x)
+		}
+		for x := range u {
+			p("VAND V%d.B16, V%d.B16, V%d.B16", mask, lo+x, lo+x)
+		}
+	}
+	mulAdd := func(i, j int, first bool) {
+		c := i*k.outputs + j
+		tlo, thi := heldReg+2*c, heldReg+2*c+1
+		if c >= held {
+			tlo, thi = tl, th
+			p("FMOVQ %d(R0), F%d", offset(c), tlo)
+			p("FMOVQ %d(R0), F%d", offset(c)+32, thi)
+		}
+		for x := range u {
+			a := accReg(j, x)
+			p("VTBL V%d.B16, [V%d.B16], V%d.B16", lo+x, tlo, t0)
+			p("VTBL V%d.B16, [V%d.B16], V%d.B16", hi+x, thi, t1)
+			switch {
+			case first:
+				p("VEOR V%d.B16, V%d.B16, V%d.B16", t0, t1, a)
+			case k.eor3:
+				p("VEOR3 V%d.B16, V%d.B16, V%d.B16, V%d.B16", t0, t1, a, a)
+			default:
+				p("VEOR V%d.B16, V%d.B16, V%d.B16", t0, t1, t0)
+				p("VEOR V%d.B16, V%d.B16, V%d.B16", t0, a, a)
+			}
+		}
+	}
+	loadOutput := func(j int) {
+		p("VLD1 (%s), [%s]", neonOutRegs[j], vlist(accReg(j, 0), u))
+	}
+	storeOutput := func(j int) {
+		p("VST1.P [%s], %d(%s)", vlist(accReg(j, 0), u), 16*u, neonOutRegs[j])
+	}
+
+	fmt.Fprintf(w, "\n%s_loop:\n", name)
+	if storeEach {
+		loadInput(0)
+		for j := range k.outputs {
+			if k.xor {
+				loadOutput(j)
+			}
+			mulAdd(0, j, !k.xor)
+			storeOutput(j)
 		}
 	} else {
-		for regIdx, src := range inputRegs {
-			*processed = append(*processed, fmt.Sprintf("    VEOR   %s.B16, V%d.B16, V%d.B16", src, regIdx, regIdx))
-		}
-	}
-
-	if outputs == 1 {
-		if finalBlock || len(preTable) > 0 && preTable[len(preTable)-1] == "" {
-			*processed = append(*processed, "")
-		}
-		return
-	}
-
-	*processed = append(*processed, "    ADD    $64, R2")
-	*processed = append(*processed, preTable...)
-
-	skippingFirstOutput := false
-	skippedFirstOutput := false
-	sawSkippedVEOR := false
-	for ; i < len(block); i++ {
-		line := block[i]
-		if !skippedFirstOutput && strings.Contains(line, "VLD1.P") && strings.Contains(line, "(R2)") {
-			if !skippingFirstOutput {
-				skippingFirstOutput = true
-				continue
-			}
-			if sawSkippedVEOR {
-				*processed = append(*processed, line)
-				skippingFirstOutput = false
-				skippedFirstOutput = true
-				continue
+		if k.xor {
+			for j := range k.outputs {
+				loadOutput(j)
 			}
 		}
-		if skippingFirstOutput {
-			if strings.Contains(line, "VEOR") {
-				sawSkippedVEOR = true
+		for i := range k.inputs {
+			loadInput(i)
+			for j := range k.outputs {
+				mulAdd(i, j, i == 0 && !k.xor)
 			}
-			continue
 		}
-		*processed = append(*processed, line)
+		for j := range k.outputs {
+			storeOutput(j)
+		}
 	}
+	p("SUBS $1, R1")
+	p("BNE  %s_loop", name)
+	fmt.Fprintf(w, "\n%s_end:\n", name)
+	p("RET")
+	fmt.Fprintln(w)
 }
 
-func addNeonFirstOutputEor(lines []string, baseName, eorName string) []string {
-	processed := make([]string, 0, len(lines))
-	for i := 0; i < len(lines); {
-		line := lines[i]
-		if neonLoadProcessRE.MatchString(line) {
-			block := []string{line}
-			i++
-			for i < len(lines) &&
-				!strings.Contains(lines[i], "// Check for early termination") &&
-				!strings.Contains(lines[i], "_store:") {
-				block = append(block, lines[i])
-				i++
-			}
-			finalBlock := i < len(lines) && strings.Contains(lines[i], "_store:")
-			addNeonFirstOutputEorBlock(&processed, block, finalBlock)
-			continue
+// genNeonDispatch writes a function that runs the kernel of the shape len(in) by len(out).
+func genNeonDispatch(w *bytes.Buffer, fn string, eor3, xor bool) {
+	fmt.Fprintf(w, `
+func %s(matrix []byte, in, out [][]byte, start, stop int) int {
+	n := (stop - start) & (maxInt - (neonBlock - 1))
+	if n == 0 {
+		return 0
+	}
+	if raceEnabled {
+		raceReadSlices(in, start, n)
+		raceWriteSlices(out, start, n)
+	}
+	switch len(in) {
+`, fn)
+	for i := 1; i <= neonMaxInputs; i++ {
+		fmt.Fprintf(w, "\tcase %d:\n\t\tswitch len(out) {\n", i)
+		for j := 1; j <= neonMaxOutputs; j++ {
+			k := neonKernel{inputs: i, outputs: j, eor3: eor3, xor: xor}
+			fmt.Fprintf(w, "\t\tcase %d:\n\t\t\t%s(matrix, in, out, start, n)\n\t\t\treturn n\n", j, k.name())
 		}
-		processed = append(processed, line)
-		i++
+		fmt.Fprintf(w, "\t\t}\n")
 	}
-	for i := range processed {
-		processed[i] = strings.ReplaceAll(processed[i], baseName, eorName)
-	}
-	return processed
+	fmt.Fprintf(w, "\t}\n\tpanic(fmt.Sprintf(\"ARM NEON: unhandled size: %%dx%%d\", len(in), len(out)))\n}\n")
 }
 
+// genArmNeon appends the NEON kernels to the SVE code in galois_gen_arm64.s, and their
+// declarations and dispatch functions to galois_gen_arm64.go.
 func genArmNeon() {
-	const SVE_CODE = "../galois_gen_arm64.s"
-
-	asmOut, goOut := &bytes.Buffer{}, &bytes.Buffer{}
-
-	if asmSve, err := os.ReadFile(SVE_CODE); err != nil {
-		log.Fatalf("Failed to read %s: %v", SVE_CODE, err)
-	} else {
-		// start with SVE code
-		asmOut.WriteString(string(asmSve))
-	}
-	if goSve, err := os.ReadFile(strings.ReplaceAll(SVE_CODE, ".s", ".go")); err != nil {
-		log.Fatalf("Failed to read %s: %v", SVE_CODE, err)
-	} else {
-		goOut.WriteString(string(goSve))
-	}
-
-	const input = 10
-
-	// Processing 64 bytes variants
-	for output := 1; output <= 3; output++ {
-		var baseRoutine []string
-		for op := ""; len(op) <= 3; op += "Xor" {
-			templName := fmt.Sprintf("mulSve_%dx%d_64%s", input, output, op)
-			neonName := strings.ReplaceAll(templName, "Sve", "Neon")
-			funcDef := fmt.Sprintf("func %s(matrix []byte, in [][]byte, out [][]byte, start int, n int)", neonName)
-
-			lines, err := extractRoutine(SVE_CODE, fmt.Sprintf("TEXT ·%s(SB)", templName))
-			if err != nil {
-				log.Fatal(err)
-			}
-
-			// prepend output with commented out function definition and comment
-			asmOut.WriteString(fmt.Sprintf("// %s\n", funcDef))
-			asmOut.WriteString("// Requires: NEON\n")
-
-			{
-				asmTemp := &bytes.Buffer{}
-				convert2Neon(asmTemp, lines)
-				fixed := &bytes.Buffer{}
-				fixPostIncrementNeon(fixed, strings.Split(string(asmTemp.Bytes()), "\n"))
-				if op == "" {
-					baseRoutine = strings.Split(strings.TrimSuffix(fixed.String(), "\n"), "\n")
-				}
-				asmOut.Write(fixed.Bytes())
-			}
-
-			// golang declaration
-			goOut.WriteString(fmt.Sprintf("//go:noescape\n%s\n\n", funcDef))
-			if op == "Xor" {
-				baseName := fmt.Sprintf("mulNeon_%dx%d_64", input, output)
-				eorName := baseName + "eor"
-				eorDef := fmt.Sprintf("func %s(matrix []byte, in [][]byte, out [][]byte, start int, n int)", eorName)
-				asmOut.WriteString(fmt.Sprintf("// %s\n", eorDef))
-				asmOut.WriteString("// Requires: NEON\n")
-				asmOut.WriteString(strings.Join(addNeonFirstOutputEor(baseRoutine, baseName, eorName), "\n"))
-				asmOut.WriteString("\n")
-				goOut.WriteString(fmt.Sprintf("//go:noescape\n%s\n\n", eorDef))
-			}
-		}
-	}
-
-	// Processing 32 bytes variants
-	for output := 4; output <= 10; output++ {
-		var baseRoutine []string
-		for op := ""; len(op) <= 3; op += "Xor" {
-			templName := fmt.Sprintf("mulSve_%dx%d%s", input, output, op)
-			neonName := strings.ReplaceAll(templName, "Sve", "Neon")
-			funcDef := fmt.Sprintf("func %s(matrix []byte, in [][]byte, out [][]byte, start int, n int)", neonName)
-
-			lines, err := extractRoutine(SVE_CODE, fmt.Sprintf("TEXT ·%s(SB)", templName))
-			if err != nil {
-				log.Fatal(err)
-			}
-
-			// prepend output with commented out function definition and comment
-			asmOut.WriteString(fmt.Sprintf("// %s\n", funcDef))
-			asmOut.WriteString("// Requires: NEON\n")
-
-			{
-				asmTemp := &bytes.Buffer{}
-				convert2Neon(asmTemp, lines)
-				fixed := &bytes.Buffer{}
-				fixPostIncrementNeon(fixed, strings.Split(string(asmTemp.Bytes()), "\n"))
-				if op == "" {
-					baseRoutine = strings.Split(strings.TrimSuffix(fixed.String(), "\n"), "\n")
-				}
-				asmOut.Write(fixed.Bytes())
-			}
-
-			// golang declaration
-			goOut.WriteString(fmt.Sprintf("//go:noescape\n%s\n", funcDef))
-			if output == 4 && op == "Xor" {
-				baseName := fmt.Sprintf("mulNeon_%dx%d", input, output)
-				eorName := baseName + "eor"
-				eorDef := fmt.Sprintf("func %s(matrix []byte, in [][]byte, out [][]byte, start int, n int)", eorName)
-				asmOut.WriteString(fmt.Sprintf("// %s\n", eorDef))
-				asmOut.WriteString("// Requires: NEON\n")
-				asmOut.WriteString(strings.Join(addNeonFirstOutputEor(baseRoutine, baseName, eorName), "\n"))
-				asmOut.WriteString("\n")
-				goOut.WriteString(fmt.Sprintf("\n//go:noescape\n%s\n", eorDef))
-			}
-
-			if !(output == 10 && op == "Xor") {
-				goOut.WriteString("\n")
-			}
-		}
-	}
-	if err := os.WriteFile("../galois_gen_arm64.s", asmOut.Bytes(), 0644); err != nil {
+	const asmFile, goFile = "../galois_gen_arm64.s", "../galois_gen_arm64.go"
+	asmSve, err := os.ReadFile(asmFile)
+	if err != nil {
 		log.Fatal(err)
 	}
-	if err := os.WriteFile("../galois_gen_arm64.go", goOut.Bytes(), 0644); err != nil {
+	goSve, err := os.ReadFile(goFile)
+	if err != nil {
+		log.Fatal(err)
+	}
+	asmOut := bytes.NewBuffer(asmSve)
+	goOut := &bytes.Buffer{}
+	goOut.WriteString(strings.Replace(string(goSve), "package reedsolomon\n", "package reedsolomon\n\nimport \"fmt\"\n", 1))
+
+	for _, eor3 := range []bool{false, true} {
+		for i := 1; i <= neonMaxInputs; i++ {
+			shapes := strings.Fields(neonShapes[i-1])
+			for j := 1; j <= neonMaxOutputs; j++ {
+				shape := shapes[j-1]
+				for _, xor := range []bool{false, true} {
+					k := neonKernel{
+						inputs:  i,
+						outputs: j,
+						unroll:  int(shape[0] - '0'),
+						hold:    shape[1] == 'h',
+						eor3:    eor3,
+						xor:     xor,
+					}
+					k.gen(asmOut)
+					fmt.Fprintf(goOut, "//go:noescape\nfunc %s(matrix []byte, in [][]byte, out [][]byte, start int, n int)\n\n", k.name())
+				}
+			}
+		}
+	}
+
+	fmt.Fprintf(goOut, "// neonBlock is the multiple of bytes the NEON kernels code.\nconst neonBlock = %d\n", neonBlock)
+	genNeonDispatch(goOut, "galMulSlicesNeon", false, false)
+	genNeonDispatch(goOut, "galMulSlicesNeonXor", false, true)
+	genNeonDispatch(goOut, "galMulSlicesNeon3", true, false)
+	genNeonDispatch(goOut, "galMulSlicesNeon3Xor", true, true)
+
+	if err := os.WriteFile(asmFile, asmOut.Bytes(), 0644); err != nil {
+		log.Fatal(err)
+	}
+	if err := os.WriteFile(goFile, goOut.Bytes(), 0644); err != nil {
 		log.Fatal(err)
 	}
 }

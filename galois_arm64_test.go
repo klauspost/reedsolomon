@@ -7,13 +7,27 @@ package reedsolomon
 
 import (
 	"testing"
+
+	"github.com/klauspost/cpuid/v2"
 )
 
+func init() {
+	applyArchFlags = func() {
+		if *noSHA3 {
+			neonEOR3 = false
+		}
+	}
+}
+
 func TestGenGalois(t *testing.T) {
-	if defaultOptions.useSVE {
-		testGenGalois10xN(t, galMulSlicesSve, galMulSlicesSveXor, defaultOptions.vectorLength)
+	if sveVectorLength > 0 {
+		testGenGalois10xN(t, galMulSlicesSve, galMulSlicesSveXor, sveVectorLength)
 	}
 	if defaultOptions.useNEON {
-		testGenGalois10xN(t, galMulSlicesNeon, galMulSlicesNeonXor, 32)
+		block := func(int) int { return neonBlock }
+		testGenGaloisUpto10x10Block(t, galMulSlicesNeon, galMulSlicesNeonXor, 32, block)
+		if cpuid.CPU.Supports(cpuid.ASIMD, cpuid.SHA3) {
+			testGenGaloisUpto10x10Block(t, galMulSlicesNeon3, galMulSlicesNeon3Xor, 32, block)
+		}
 	}
 }

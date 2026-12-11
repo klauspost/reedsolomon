@@ -29,9 +29,14 @@ var noGNFI = flag.Bool("no-gfni", !defaultOptions.useAvx512GFNI, "Disable AVX512
 var noAVX2GNFI = flag.Bool("no-avx-gfni", !defaultOptions.useAvxGNFI, "Disable AVX+GFNI")
 var noNEON = flag.Bool("no-neon", !defaultOptions.useNEON, "Disable NEON")
 var noSVE = flag.Bool("no-sve", !defaultOptions.useSVE, "Disable SVE")
+var noSHA3 = flag.Bool("no-sha3", false, "Disable the NEON kernels that use SHA3")
+
+// applyArchFlags applies -no-* flags that select package-wide kernels rather than options.
+var applyArchFlags = func() {}
 
 func TestMain(m *testing.M) {
 	flag.Parse()
+	applyArchFlags()
 	rs, _ := New(10, 3, testOptions()...)
 	if rs != nil {
 		if rst, ok := rs.(*reedSolomon); ok {
@@ -226,8 +231,12 @@ var isaSets = []Option{
 func isaLadder() [][]Option {
 	var out [][]Option
 	seen := map[string]bool{}
-	for i := range len(isaSets) + 1 {
-		level := slices.Clone(isaSets[i:])
+	for i := range len(isaSets) + 2 {
+		// The last level enables SVE, which is not the default with 128-bit vectors.
+		level := []Option{WithSVE(true)}
+		if i <= len(isaSets) {
+			level = slices.Clone(isaSets[i:])
+		}
 		o := defaultOptions
 		for _, f := range append(slices.Clone(level), isaOptions()...) {
 			f(&o)
