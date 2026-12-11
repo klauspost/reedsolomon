@@ -252,7 +252,7 @@ func isaLadder() [][]Option {
 func testOpts() [][]Option {
 	if testing.Short() {
 		return withISA([][]Option{
-			{WithCauchyMatrix()}, {WithLeopardGF16(true)}, {WithLeopardGF(true)},
+			{WithCauchyMatrix()}, {WithLeopardGF16(true)}, {WithLeopardGF(true)}, {WithCheetah(CheetahTowerLCH)},
 		})
 	}
 	base := [][]Option{
@@ -267,6 +267,9 @@ func testOpts() [][]Option {
 		{WithJerasureMatrix()},
 		{WithLeopardGF16(true)},
 		{WithLeopardGF(true)},
+		{WithCheetah(CheetahTowerLCH)},
+		{WithCheetah(CheetahTowerLCH), WithMaxGoroutines(1)},
+		{WithCheetah(CheetahTowerLCH), WithMaxGoroutines(5000), WithMinSplitSize(64)},
 	}
 
 	ladder := isaLadder()
@@ -489,6 +492,11 @@ func testEncodingIdx(t *testing.T, o ...Option) {
 				}
 				if err := r.EncodeIdx(nil, 0, nil); err == ErrNotSupported {
 					t.Skip(err)
+					return
+				}
+				// EncodeIdx costs data*parity passes; large codes are covered with small shards elsewhere.
+				if data*parity > 1000 {
+					t.Skip("too many shard pairs")
 					return
 				}
 				mul := r.(Extensions).ShardSizeMultiple()
@@ -1281,6 +1289,9 @@ func BenchmarkEncode1K(b *testing.B) {
 			b.Run(fmt.Sprint("leopard-gf16"), func(b *testing.B) {
 				benchmarkEncode(b, shards, shards, 1024, WithLeopardGF16(true))
 			})
+			b.Run("cheetah", func(b *testing.B) {
+				benchmarkEncode(b, shards, shards, 1024, WithCheetah(CheetahTowerLCH))
+			})
 		})
 	}
 }
@@ -1320,6 +1331,12 @@ func BenchmarkDecode1K(b *testing.B) {
 			})
 			b.Run(fmt.Sprint("leopard-gf16-single"), func(b *testing.B) {
 				benchmarkDecode(b, shards, shards, 1024, 1, WithLeopardGF16(true))
+			})
+			b.Run("cheetah", func(b *testing.B) {
+				benchmarkDecode(b, shards, shards, 1024, shards, WithCheetah(CheetahTowerLCH))
+			})
+			b.Run("cheetah-single", func(b *testing.B) {
+				benchmarkDecode(b, shards, shards, 1024, 1, WithCheetah(CheetahTowerLCH))
 			})
 		})
 	}

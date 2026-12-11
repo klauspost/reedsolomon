@@ -136021,3 +136021,13189 @@ loop:
 	JA        loop
 	VZEROUPPER
 	RET
+
+// func chXorMul_avx2_g(dst []byte, src []byte, t uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chXorMul_avx2_g(SB), NOSPLIT, $288-64
+	// chXorMul_avx2_g sets dst = t·(dst ^ src)
+	MOVQ         tbl+56(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVL         t+48(FP), CX
+	MOVBQZX      CL, DX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	SHLQ         $0x05, BX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, (SP)
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 32(SP)
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 64(SP)
+	MOVQ         src_len+32(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         dst_base+0(FP), DX
+
+chXorMul_avx2_g_loop:
+	VMOVDQU        (CX), Y1
+	VMOVDQU        32(CX), Y2
+	VPXOR          (DX), Y1, Y1
+	VPXOR          32(DX), Y2, Y2
+	VPXOR          Y1, Y2, Y3
+	VBROADCASTI128 (SP), Y4
+	VBROADCASTI128 16(SP), Y5
+	VPSRLQ         $0x04, Y1, Y6
+	VPAND          Y0, Y1, Y1
+	VPAND          Y0, Y6, Y6
+	VPSHUFB        Y1, Y4, Y1
+	VPSHUFB        Y6, Y5, Y6
+	VPXOR          Y6, Y1, Y1
+	VBROADCASTI128 32(SP), Y4
+	VBROADCASTI128 48(SP), Y5
+	VPSRLQ         $0x04, Y2, Y6
+	VPAND          Y0, Y2, Y2
+	VPAND          Y0, Y6, Y6
+	VPSHUFB        Y2, Y4, Y2
+	VPSHUFB        Y6, Y5, Y6
+	VPXOR          Y6, Y2, Y2
+	VPXOR          Y1, Y2, Y4
+	VBROADCASTI128 64(SP), Y5
+	VBROADCASTI128 80(SP), Y6
+	VPSRLQ         $0x04, Y3, Y7
+	VPAND          Y0, Y3, Y2
+	VPAND          Y0, Y7, Y7
+	VPSHUFB        Y2, Y5, Y2
+	VPSHUFB        Y7, Y6, Y7
+	VPXOR          Y7, Y2, Y2
+	VPXOR          Y1, Y2, Y1
+	VMOVDQU        Y4, (DX)
+	VMOVDQU        Y1, 32(DX)
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, DX
+	SUBQ           $0x40, AX
+	JNZ            chXorMul_avx2_g_loop
+	VZEROUPPER
+	RET
+
+// func chMul_avx2_s(dst []byte, src []byte, t uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chMul_avx2_s(SB), NOSPLIT, $288-64
+	// chMul_avx2_s sets dst = t·src. dst and src may be the same.
+	MOVQ         tbl+56(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVL         t+48(FP), CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, (SP)
+	MOVQ         src_len+32(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         dst_base+0(FP), DX
+
+chMul_avx2_s_loop:
+	VMOVDQU        (CX), Y1
+	VMOVDQU        32(CX), Y2
+	VBROADCASTI128 (SP), Y3
+	VBROADCASTI128 16(SP), Y4
+	VPSRLQ         $0x04, Y1, Y5
+	VPAND          Y0, Y1, Y1
+	VPAND          Y0, Y5, Y5
+	VPSHUFB        Y1, Y3, Y1
+	VPSHUFB        Y5, Y4, Y5
+	VPXOR          Y5, Y1, Y1
+	VPSRLQ         $0x04, Y2, Y5
+	VPAND          Y0, Y2, Y2
+	VPAND          Y0, Y5, Y5
+	VPSHUFB        Y2, Y3, Y2
+	VPSHUFB        Y5, Y4, Y5
+	VPXOR          Y5, Y2, Y2
+	VMOVDQU        Y1, (DX)
+	VMOVDQU        Y2, 32(DX)
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, DX
+	SUBQ           $0x40, AX
+	JNZ            chMul_avx2_s_loop
+	VZEROUPPER
+	RET
+
+// func chMulAdd_avx2_s(dst []byte, src []byte, t uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chMulAdd_avx2_s(SB), NOSPLIT, $288-64
+	// chMulAdd_avx2_s sets dst ^= t·src
+	MOVQ         tbl+56(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVL         t+48(FP), CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, (SP)
+	MOVQ         src_len+32(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         dst_base+0(FP), DX
+
+chMulAdd_avx2_s_loop:
+	VMOVDQU        (CX), Y1
+	VMOVDQU        32(CX), Y2
+	VMOVDQU        (DX), Y3
+	VMOVDQU        32(DX), Y4
+	VBROADCASTI128 (SP), Y5
+	VBROADCASTI128 16(SP), Y6
+	VPSRLQ         $0x04, Y1, Y7
+	VPAND          Y0, Y1, Y1
+	VPAND          Y0, Y7, Y7
+	VPSHUFB        Y1, Y5, Y1
+	VPSHUFB        Y7, Y6, Y7
+	VPXOR          Y7, Y1, Y1
+	VPSRLQ         $0x04, Y2, Y7
+	VPAND          Y0, Y2, Y2
+	VPAND          Y0, Y7, Y7
+	VPSHUFB        Y2, Y5, Y2
+	VPSHUFB        Y7, Y6, Y7
+	VPXOR          Y7, Y2, Y2
+	VPXOR          Y1, Y3, Y3
+	VPXOR          Y2, Y4, Y4
+	VMOVDQU        Y3, (DX)
+	VMOVDQU        Y4, 32(DX)
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, DX
+	SUBQ           $0x40, AX
+	JNZ            chMulAdd_avx2_s_loop
+	VZEROUPPER
+	RET
+
+// func chFFT2_avx2_s(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chFFT2_avx2_s(SB), NOSPLIT, $288-48
+	MOVQ         tbl+40(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVL         t+32(FP), CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, (SP)
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+
+chFFT2_avx2_s_loop:
+	VMOVDQU        (CX), Y1
+	VMOVDQU        32(CX), Y2
+	VMOVDQU        (DX), Y3
+	VMOVDQU        32(DX), Y4
+	VBROADCASTI128 (SP), Y7
+	VBROADCASTI128 16(SP), Y8
+	VPSRLQ         $0x04, Y3, Y6
+	VPAND          Y0, Y3, Y5
+	VPAND          Y0, Y6, Y6
+	VPSHUFB        Y5, Y7, Y5
+	VPSHUFB        Y6, Y8, Y6
+	VPXOR          Y6, Y5, Y5
+	VPSRLQ         $0x04, Y4, Y9
+	VPAND          Y0, Y4, Y6
+	VPAND          Y0, Y9, Y9
+	VPSHUFB        Y6, Y7, Y6
+	VPSHUFB        Y9, Y8, Y9
+	VPXOR          Y9, Y6, Y6
+	VPXOR          Y5, Y1, Y1
+	VPXOR          Y6, Y2, Y2
+	VPXOR          Y1, Y3, Y3
+	VPXOR          Y2, Y4, Y4
+	VMOVDQU        Y1, (CX)
+	VMOVDQU        Y2, 32(CX)
+	VMOVDQU        Y3, (DX)
+	VMOVDQU        Y4, 32(DX)
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, DX
+	SUBQ           $0x40, AX
+	JNZ            chFFT2_avx2_s_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT2_avx2_s(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chIFFT2_avx2_s(SB), NOSPLIT, $288-48
+	MOVQ         tbl+40(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVL         t+32(FP), CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, (SP)
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+
+chIFFT2_avx2_s_loop:
+	VMOVDQU        (CX), Y1
+	VMOVDQU        32(CX), Y2
+	VMOVDQU        (DX), Y3
+	VMOVDQU        32(DX), Y4
+	VPXOR          Y1, Y3, Y3
+	VPXOR          Y2, Y4, Y4
+	VBROADCASTI128 (SP), Y7
+	VBROADCASTI128 16(SP), Y8
+	VPSRLQ         $0x04, Y3, Y6
+	VPAND          Y0, Y3, Y5
+	VPAND          Y0, Y6, Y6
+	VPSHUFB        Y5, Y7, Y5
+	VPSHUFB        Y6, Y8, Y6
+	VPXOR          Y6, Y5, Y5
+	VPSRLQ         $0x04, Y4, Y9
+	VPAND          Y0, Y4, Y6
+	VPAND          Y0, Y9, Y9
+	VPSHUFB        Y6, Y7, Y6
+	VPSHUFB        Y9, Y8, Y9
+	VPXOR          Y9, Y6, Y6
+	VPXOR          Y5, Y1, Y1
+	VPXOR          Y6, Y2, Y2
+	VMOVDQU        Y1, (CX)
+	VMOVDQU        Y2, 32(CX)
+	VMOVDQU        Y3, (DX)
+	VMOVDQU        Y4, 32(DX)
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, DX
+	SUBQ           $0x40, AX
+	JNZ            chIFFT2_avx2_s_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT2In_avx2_s(dst []byte, src [][]byte, n int, t uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chIFFT2In_avx2_s(SB), NOSPLIT, $288-72
+	MOVQ         tbl+64(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVL         t+56(FP), CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, (SP)
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         (CX), DX
+	MOVQ         24(CX), CX
+	MOVQ         dst_base+0(FP), BX
+	LEAQ         (BX)(AX*1), SI
+
+chIFFT2In_avx2_s_loop:
+	VMOVDQU        (DX), Y1
+	VMOVDQU        32(DX), Y2
+	VMOVDQU        (CX), Y3
+	VMOVDQU        32(CX), Y4
+	VPXOR          Y1, Y3, Y3
+	VPXOR          Y2, Y4, Y4
+	VBROADCASTI128 (SP), Y7
+	VBROADCASTI128 16(SP), Y8
+	VPSRLQ         $0x04, Y3, Y6
+	VPAND          Y0, Y3, Y5
+	VPAND          Y0, Y6, Y6
+	VPSHUFB        Y5, Y7, Y5
+	VPSHUFB        Y6, Y8, Y6
+	VPXOR          Y6, Y5, Y5
+	VPSRLQ         $0x04, Y4, Y9
+	VPAND          Y0, Y4, Y6
+	VPAND          Y0, Y9, Y9
+	VPSHUFB        Y6, Y7, Y6
+	VPSHUFB        Y9, Y8, Y9
+	VPXOR          Y9, Y6, Y6
+	VPXOR          Y5, Y1, Y1
+	VPXOR          Y6, Y2, Y2
+	VMOVDQU        Y1, (BX)
+	VMOVDQU        Y2, 32(BX)
+	VMOVDQU        Y3, (SI)
+	VMOVDQU        Y4, 32(SI)
+	ADDQ           $0x40, DX
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, BX
+	ADDQ           $0x40, SI
+	SUBQ           $0x40, AX
+	JNZ            chIFFT2In_avx2_s_loop
+	VZEROUPPER
+	RET
+
+// func chFFT2Out_avx2_s(src []byte, dst [][]byte, n int, t uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chFFT2Out_avx2_s(SB), NOSPLIT, $288-72
+	MOVQ         tbl+64(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVL         t+56(FP), CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, (SP)
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	MOVQ         dst_base+24(FP), BX
+	MOVQ         (BX), SI
+	MOVQ         24(BX), BX
+
+chFFT2Out_avx2_s_loop:
+	VMOVDQU        (CX), Y1
+	VMOVDQU        32(CX), Y2
+	VMOVDQU        (DX), Y3
+	VMOVDQU        32(DX), Y4
+	VBROADCASTI128 (SP), Y7
+	VBROADCASTI128 16(SP), Y8
+	VPSRLQ         $0x04, Y3, Y6
+	VPAND          Y0, Y3, Y5
+	VPAND          Y0, Y6, Y6
+	VPSHUFB        Y5, Y7, Y5
+	VPSHUFB        Y6, Y8, Y6
+	VPXOR          Y6, Y5, Y5
+	VPSRLQ         $0x04, Y4, Y9
+	VPAND          Y0, Y4, Y6
+	VPAND          Y0, Y9, Y9
+	VPSHUFB        Y6, Y7, Y6
+	VPSHUFB        Y9, Y8, Y9
+	VPXOR          Y9, Y6, Y6
+	VPXOR          Y5, Y1, Y1
+	VPXOR          Y6, Y2, Y2
+	VPXOR          Y1, Y3, Y3
+	VPXOR          Y2, Y4, Y4
+	VMOVDQU        Y1, (SI)
+	VMOVDQU        Y2, 32(SI)
+	VMOVDQU        Y3, (BX)
+	VMOVDQU        Y4, 32(BX)
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, DX
+	ADDQ           $0x40, SI
+	ADDQ           $0x40, BX
+	SUBQ           $0x40, AX
+	JNZ            chFFT2Out_avx2_s_loop
+	VZEROUPPER
+	RET
+
+// func chMul_avx2_g(dst []byte, src []byte, t uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chMul_avx2_g(SB), NOSPLIT, $288-64
+	// chMul_avx2_g sets dst = t·src. dst and src may be the same.
+	MOVQ         tbl+56(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVL         t+48(FP), CX
+	MOVBQZX      CL, DX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	SHLQ         $0x05, BX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, (SP)
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 32(SP)
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 64(SP)
+	MOVQ         src_len+32(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         dst_base+0(FP), DX
+
+chMul_avx2_g_loop:
+	VMOVDQU        (CX), Y1
+	VMOVDQU        32(CX), Y2
+	VPXOR          Y1, Y2, Y3
+	VBROADCASTI128 (SP), Y4
+	VBROADCASTI128 16(SP), Y5
+	VPSRLQ         $0x04, Y1, Y6
+	VPAND          Y0, Y1, Y1
+	VPAND          Y0, Y6, Y6
+	VPSHUFB        Y1, Y4, Y1
+	VPSHUFB        Y6, Y5, Y6
+	VPXOR          Y6, Y1, Y1
+	VBROADCASTI128 32(SP), Y4
+	VBROADCASTI128 48(SP), Y5
+	VPSRLQ         $0x04, Y2, Y6
+	VPAND          Y0, Y2, Y2
+	VPAND          Y0, Y6, Y6
+	VPSHUFB        Y2, Y4, Y2
+	VPSHUFB        Y6, Y5, Y6
+	VPXOR          Y6, Y2, Y2
+	VPXOR          Y1, Y2, Y4
+	VBROADCASTI128 64(SP), Y5
+	VBROADCASTI128 80(SP), Y6
+	VPSRLQ         $0x04, Y3, Y7
+	VPAND          Y0, Y3, Y2
+	VPAND          Y0, Y7, Y7
+	VPSHUFB        Y2, Y5, Y2
+	VPSHUFB        Y7, Y6, Y7
+	VPXOR          Y7, Y2, Y2
+	VPXOR          Y1, Y2, Y1
+	VMOVDQU        Y4, (DX)
+	VMOVDQU        Y1, 32(DX)
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, DX
+	SUBQ           $0x40, AX
+	JNZ            chMul_avx2_g_loop
+	VZEROUPPER
+	RET
+
+// func chMulAdd_avx2_g(dst []byte, src []byte, t uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chMulAdd_avx2_g(SB), NOSPLIT, $288-64
+	// chMulAdd_avx2_g sets dst ^= t·src
+	MOVQ         tbl+56(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVL         t+48(FP), CX
+	MOVBQZX      CL, DX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	SHLQ         $0x05, BX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, (SP)
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 32(SP)
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 64(SP)
+	MOVQ         src_len+32(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         dst_base+0(FP), DX
+
+chMulAdd_avx2_g_loop:
+	VMOVDQU        (CX), Y1
+	VMOVDQU        32(CX), Y2
+	VMOVDQU        (DX), Y3
+	VMOVDQU        32(DX), Y4
+	VPXOR          Y1, Y2, Y5
+	VBROADCASTI128 (SP), Y6
+	VBROADCASTI128 16(SP), Y7
+	VPSRLQ         $0x04, Y1, Y8
+	VPAND          Y0, Y1, Y1
+	VPAND          Y0, Y8, Y8
+	VPSHUFB        Y1, Y6, Y1
+	VPSHUFB        Y8, Y7, Y8
+	VPXOR          Y8, Y1, Y1
+	VBROADCASTI128 32(SP), Y6
+	VBROADCASTI128 48(SP), Y7
+	VPSRLQ         $0x04, Y2, Y8
+	VPAND          Y0, Y2, Y2
+	VPAND          Y0, Y8, Y8
+	VPSHUFB        Y2, Y6, Y2
+	VPSHUFB        Y8, Y7, Y8
+	VPXOR          Y8, Y2, Y2
+	VPXOR          Y1, Y3, Y3
+	VPXOR          Y2, Y3, Y3
+	VBROADCASTI128 64(SP), Y6
+	VBROADCASTI128 80(SP), Y7
+	VPSRLQ         $0x04, Y5, Y8
+	VPAND          Y0, Y5, Y2
+	VPAND          Y0, Y8, Y8
+	VPSHUFB        Y2, Y6, Y2
+	VPSHUFB        Y8, Y7, Y8
+	VPXOR          Y8, Y2, Y2
+	VPXOR          Y1, Y4, Y4
+	VPXOR          Y2, Y4, Y4
+	VMOVDQU        Y3, (DX)
+	VMOVDQU        Y4, 32(DX)
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, DX
+	SUBQ           $0x40, AX
+	JNZ            chMulAdd_avx2_g_loop
+	VZEROUPPER
+	RET
+
+// func chFFT2_avx2_g(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chFFT2_avx2_g(SB), NOSPLIT, $288-48
+	MOVQ         tbl+40(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVL         t+32(FP), CX
+	MOVBQZX      CL, DX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	SHLQ         $0x05, BX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, (SP)
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 32(SP)
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 64(SP)
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+
+chFFT2_avx2_g_loop:
+	VMOVDQU        (CX), Y1
+	VMOVDQU        32(CX), Y2
+	VMOVDQU        (DX), Y3
+	VMOVDQU        32(DX), Y4
+	VPXOR          Y3, Y4, Y5
+	VBROADCASTI128 (SP), Y7
+	VBROADCASTI128 16(SP), Y8
+	VPSRLQ         $0x04, Y3, Y9
+	VPAND          Y0, Y3, Y6
+	VPAND          Y0, Y9, Y9
+	VPSHUFB        Y6, Y7, Y6
+	VPSHUFB        Y9, Y8, Y9
+	VPXOR          Y9, Y6, Y6
+	VBROADCASTI128 32(SP), Y8
+	VBROADCASTI128 48(SP), Y9
+	VPSRLQ         $0x04, Y4, Y10
+	VPAND          Y0, Y4, Y7
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y7, Y8, Y7
+	VPSHUFB        Y10, Y9, Y10
+	VPXOR          Y10, Y7, Y7
+	VPXOR          Y6, Y1, Y1
+	VPXOR          Y7, Y1, Y1
+	VBROADCASTI128 64(SP), Y8
+	VBROADCASTI128 80(SP), Y9
+	VPSRLQ         $0x04, Y5, Y10
+	VPAND          Y0, Y5, Y7
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y7, Y8, Y7
+	VPSHUFB        Y10, Y9, Y10
+	VPXOR          Y10, Y7, Y7
+	VPXOR          Y6, Y2, Y2
+	VPXOR          Y7, Y2, Y2
+	VPXOR          Y1, Y3, Y3
+	VPXOR          Y2, Y4, Y4
+	VMOVDQU        Y1, (CX)
+	VMOVDQU        Y2, 32(CX)
+	VMOVDQU        Y3, (DX)
+	VMOVDQU        Y4, 32(DX)
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, DX
+	SUBQ           $0x40, AX
+	JNZ            chFFT2_avx2_g_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT2_avx2_g(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chIFFT2_avx2_g(SB), NOSPLIT, $288-48
+	MOVQ         tbl+40(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVL         t+32(FP), CX
+	MOVBQZX      CL, DX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	SHLQ         $0x05, BX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, (SP)
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 32(SP)
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 64(SP)
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+
+chIFFT2_avx2_g_loop:
+	VMOVDQU        (CX), Y1
+	VMOVDQU        32(CX), Y2
+	VMOVDQU        (DX), Y3
+	VMOVDQU        32(DX), Y4
+	VPXOR          Y1, Y3, Y3
+	VPXOR          Y2, Y4, Y4
+	VPXOR          Y3, Y4, Y5
+	VBROADCASTI128 (SP), Y7
+	VBROADCASTI128 16(SP), Y8
+	VPSRLQ         $0x04, Y3, Y9
+	VPAND          Y0, Y3, Y6
+	VPAND          Y0, Y9, Y9
+	VPSHUFB        Y6, Y7, Y6
+	VPSHUFB        Y9, Y8, Y9
+	VPXOR          Y9, Y6, Y6
+	VBROADCASTI128 32(SP), Y8
+	VBROADCASTI128 48(SP), Y9
+	VPSRLQ         $0x04, Y4, Y10
+	VPAND          Y0, Y4, Y7
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y7, Y8, Y7
+	VPSHUFB        Y10, Y9, Y10
+	VPXOR          Y10, Y7, Y7
+	VPXOR          Y6, Y1, Y1
+	VPXOR          Y7, Y1, Y1
+	VBROADCASTI128 64(SP), Y8
+	VBROADCASTI128 80(SP), Y9
+	VPSRLQ         $0x04, Y5, Y10
+	VPAND          Y0, Y5, Y7
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y7, Y8, Y7
+	VPSHUFB        Y10, Y9, Y10
+	VPXOR          Y10, Y7, Y7
+	VPXOR          Y6, Y2, Y2
+	VPXOR          Y7, Y2, Y2
+	VMOVDQU        Y1, (CX)
+	VMOVDQU        Y2, 32(CX)
+	VMOVDQU        Y3, (DX)
+	VMOVDQU        Y4, 32(DX)
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, DX
+	SUBQ           $0x40, AX
+	JNZ            chIFFT2_avx2_g_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT2In_avx2_g(dst []byte, src [][]byte, n int, t uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chIFFT2In_avx2_g(SB), NOSPLIT, $288-72
+	MOVQ         tbl+64(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVL         t+56(FP), CX
+	MOVBQZX      CL, DX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	SHLQ         $0x05, BX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, (SP)
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 32(SP)
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 64(SP)
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         (CX), DX
+	MOVQ         24(CX), CX
+	MOVQ         dst_base+0(FP), BX
+	LEAQ         (BX)(AX*1), SI
+
+chIFFT2In_avx2_g_loop:
+	VMOVDQU        (DX), Y1
+	VMOVDQU        32(DX), Y2
+	VMOVDQU        (CX), Y3
+	VMOVDQU        32(CX), Y4
+	VPXOR          Y1, Y3, Y3
+	VPXOR          Y2, Y4, Y4
+	VPXOR          Y3, Y4, Y5
+	VBROADCASTI128 (SP), Y7
+	VBROADCASTI128 16(SP), Y8
+	VPSRLQ         $0x04, Y3, Y9
+	VPAND          Y0, Y3, Y6
+	VPAND          Y0, Y9, Y9
+	VPSHUFB        Y6, Y7, Y6
+	VPSHUFB        Y9, Y8, Y9
+	VPXOR          Y9, Y6, Y6
+	VBROADCASTI128 32(SP), Y8
+	VBROADCASTI128 48(SP), Y9
+	VPSRLQ         $0x04, Y4, Y10
+	VPAND          Y0, Y4, Y7
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y7, Y8, Y7
+	VPSHUFB        Y10, Y9, Y10
+	VPXOR          Y10, Y7, Y7
+	VPXOR          Y6, Y1, Y1
+	VPXOR          Y7, Y1, Y1
+	VBROADCASTI128 64(SP), Y8
+	VBROADCASTI128 80(SP), Y9
+	VPSRLQ         $0x04, Y5, Y10
+	VPAND          Y0, Y5, Y7
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y7, Y8, Y7
+	VPSHUFB        Y10, Y9, Y10
+	VPXOR          Y10, Y7, Y7
+	VPXOR          Y6, Y2, Y2
+	VPXOR          Y7, Y2, Y2
+	VMOVDQU        Y1, (BX)
+	VMOVDQU        Y2, 32(BX)
+	VMOVDQU        Y3, (SI)
+	VMOVDQU        Y4, 32(SI)
+	ADDQ           $0x40, DX
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, BX
+	ADDQ           $0x40, SI
+	SUBQ           $0x40, AX
+	JNZ            chIFFT2In_avx2_g_loop
+	VZEROUPPER
+	RET
+
+// func chFFT2Out_avx2_g(src []byte, dst [][]byte, n int, t uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chFFT2Out_avx2_g(SB), NOSPLIT, $288-72
+	MOVQ         tbl+64(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVL         t+56(FP), CX
+	MOVBQZX      CL, DX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	SHLQ         $0x05, BX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, (SP)
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 32(SP)
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 64(SP)
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	MOVQ         dst_base+24(FP), BX
+	MOVQ         (BX), SI
+	MOVQ         24(BX), BX
+
+chFFT2Out_avx2_g_loop:
+	VMOVDQU        (CX), Y1
+	VMOVDQU        32(CX), Y2
+	VMOVDQU        (DX), Y3
+	VMOVDQU        32(DX), Y4
+	VPXOR          Y3, Y4, Y5
+	VBROADCASTI128 (SP), Y7
+	VBROADCASTI128 16(SP), Y8
+	VPSRLQ         $0x04, Y3, Y9
+	VPAND          Y0, Y3, Y6
+	VPAND          Y0, Y9, Y9
+	VPSHUFB        Y6, Y7, Y6
+	VPSHUFB        Y9, Y8, Y9
+	VPXOR          Y9, Y6, Y6
+	VBROADCASTI128 32(SP), Y8
+	VBROADCASTI128 48(SP), Y9
+	VPSRLQ         $0x04, Y4, Y10
+	VPAND          Y0, Y4, Y7
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y7, Y8, Y7
+	VPSHUFB        Y10, Y9, Y10
+	VPXOR          Y10, Y7, Y7
+	VPXOR          Y6, Y1, Y1
+	VPXOR          Y7, Y1, Y1
+	VBROADCASTI128 64(SP), Y8
+	VBROADCASTI128 80(SP), Y9
+	VPSRLQ         $0x04, Y5, Y10
+	VPAND          Y0, Y5, Y7
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y7, Y8, Y7
+	VPSHUFB        Y10, Y9, Y10
+	VPXOR          Y10, Y7, Y7
+	VPXOR          Y6, Y2, Y2
+	VPXOR          Y7, Y2, Y2
+	VPXOR          Y1, Y3, Y3
+	VPXOR          Y2, Y4, Y4
+	VMOVDQU        Y1, (SI)
+	VMOVDQU        Y2, 32(SI)
+	VMOVDQU        Y3, (BX)
+	VMOVDQU        Y4, 32(BX)
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, DX
+	ADDQ           $0x40, SI
+	ADDQ           $0x40, BX
+	SUBQ           $0x40, AX
+	JNZ            chFFT2Out_avx2_g_loop
+	VZEROUPPER
+	RET
+
+// func chFFT4_avx2_sss(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chFFT4_avx2_sss(SB), NOSPLIT, $288-56
+	MOVQ         tbl+48(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVL         a+32(FP), CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, (SP)
+	MOVL         b+36(FP), CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 32(SP)
+	MOVL         c+40(FP), CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 64(SP)
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+
+chFFT4_avx2_sss_loop:
+	VMOVDQU        (CX), Y1
+	VMOVDQU        32(CX), Y2
+	VMOVDQU        (DX), Y3
+	VMOVDQU        32(DX), Y4
+	VMOVDQU        (BX), Y5
+	VMOVDQU        32(BX), Y6
+	VMOVDQU        (SI), Y7
+	VMOVDQU        32(SI), Y8
+	VBROADCASTI128 (SP), Y11
+	VBROADCASTI128 16(SP), Y12
+	VPSRLQ         $0x04, Y5, Y10
+	VPAND          Y0, Y5, Y9
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y9, Y11, Y9
+	VPSHUFB        Y10, Y12, Y10
+	VPXOR          Y10, Y9, Y9
+	VPSRLQ         $0x04, Y6, Y13
+	VPAND          Y0, Y6, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y10, Y2, Y2
+	VPXOR          Y1, Y5, Y5
+	VPXOR          Y2, Y6, Y6
+	VBROADCASTI128 (SP), Y11
+	VBROADCASTI128 16(SP), Y12
+	VPSRLQ         $0x04, Y7, Y10
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y9, Y11, Y9
+	VPSHUFB        Y10, Y12, Y10
+	VPXOR          Y10, Y9, Y9
+	VPSRLQ         $0x04, Y8, Y13
+	VPAND          Y0, Y8, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y10, Y4, Y4
+	VPXOR          Y3, Y7, Y7
+	VPXOR          Y4, Y8, Y8
+	VBROADCASTI128 32(SP), Y11
+	VBROADCASTI128 48(SP), Y12
+	VPSRLQ         $0x04, Y3, Y10
+	VPAND          Y0, Y3, Y9
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y9, Y11, Y9
+	VPSHUFB        Y10, Y12, Y10
+	VPXOR          Y10, Y9, Y9
+	VPSRLQ         $0x04, Y4, Y13
+	VPAND          Y0, Y4, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y10, Y2, Y2
+	VPXOR          Y1, Y3, Y3
+	VPXOR          Y2, Y4, Y4
+	VBROADCASTI128 64(SP), Y11
+	VBROADCASTI128 80(SP), Y12
+	VPSRLQ         $0x04, Y7, Y10
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y9, Y11, Y9
+	VPSHUFB        Y10, Y12, Y10
+	VPXOR          Y10, Y9, Y9
+	VPSRLQ         $0x04, Y8, Y13
+	VPAND          Y0, Y8, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y10, Y6, Y6
+	VPXOR          Y5, Y7, Y7
+	VPXOR          Y6, Y8, Y8
+	VMOVDQU        Y1, (CX)
+	VMOVDQU        Y2, 32(CX)
+	VMOVDQU        Y3, (DX)
+	VMOVDQU        Y4, 32(DX)
+	VMOVDQU        Y5, (BX)
+	VMOVDQU        Y6, 32(BX)
+	VMOVDQU        Y7, (SI)
+	VMOVDQU        Y8, 32(SI)
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, DX
+	ADDQ           $0x40, BX
+	ADDQ           $0x40, SI
+	SUBQ           $0x40, AX
+	JNZ            chFFT4_avx2_sss_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4_avx2_sss(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chIFFT4_avx2_sss(SB), NOSPLIT, $288-56
+	MOVQ         tbl+48(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVL         a+32(FP), CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, (SP)
+	MOVL         b+36(FP), CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 32(SP)
+	MOVL         c+40(FP), CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 64(SP)
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+
+chIFFT4_avx2_sss_loop:
+	VMOVDQU        (CX), Y1
+	VMOVDQU        32(CX), Y2
+	VMOVDQU        (DX), Y3
+	VMOVDQU        32(DX), Y4
+	VMOVDQU        (BX), Y5
+	VMOVDQU        32(BX), Y6
+	VMOVDQU        (SI), Y7
+	VMOVDQU        32(SI), Y8
+	VPXOR          Y5, Y7, Y7
+	VPXOR          Y6, Y8, Y8
+	VBROADCASTI128 64(SP), Y11
+	VBROADCASTI128 80(SP), Y12
+	VPSRLQ         $0x04, Y7, Y10
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y9, Y11, Y9
+	VPSHUFB        Y10, Y12, Y10
+	VPXOR          Y10, Y9, Y9
+	VPSRLQ         $0x04, Y8, Y13
+	VPAND          Y0, Y8, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y10, Y6, Y6
+	VPXOR          Y1, Y3, Y3
+	VPXOR          Y2, Y4, Y4
+	VBROADCASTI128 32(SP), Y11
+	VBROADCASTI128 48(SP), Y12
+	VPSRLQ         $0x04, Y3, Y10
+	VPAND          Y0, Y3, Y9
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y9, Y11, Y9
+	VPSHUFB        Y10, Y12, Y10
+	VPXOR          Y10, Y9, Y9
+	VPSRLQ         $0x04, Y4, Y13
+	VPAND          Y0, Y4, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y10, Y2, Y2
+	VPXOR          Y3, Y7, Y7
+	VPXOR          Y4, Y8, Y8
+	VBROADCASTI128 (SP), Y11
+	VBROADCASTI128 16(SP), Y12
+	VPSRLQ         $0x04, Y7, Y10
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y9, Y11, Y9
+	VPSHUFB        Y10, Y12, Y10
+	VPXOR          Y10, Y9, Y9
+	VPSRLQ         $0x04, Y8, Y13
+	VPAND          Y0, Y8, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y10, Y4, Y4
+	VPXOR          Y1, Y5, Y5
+	VPXOR          Y2, Y6, Y6
+	VBROADCASTI128 (SP), Y11
+	VBROADCASTI128 16(SP), Y12
+	VPSRLQ         $0x04, Y5, Y10
+	VPAND          Y0, Y5, Y9
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y9, Y11, Y9
+	VPSHUFB        Y10, Y12, Y10
+	VPXOR          Y10, Y9, Y9
+	VPSRLQ         $0x04, Y6, Y13
+	VPAND          Y0, Y6, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y10, Y2, Y2
+	VMOVDQU        Y1, (CX)
+	VMOVDQU        Y2, 32(CX)
+	VMOVDQU        Y3, (DX)
+	VMOVDQU        Y4, 32(DX)
+	VMOVDQU        Y5, (BX)
+	VMOVDQU        Y6, 32(BX)
+	VMOVDQU        Y7, (SI)
+	VMOVDQU        Y8, 32(SI)
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, DX
+	ADDQ           $0x40, BX
+	ADDQ           $0x40, SI
+	SUBQ           $0x40, AX
+	JNZ            chIFFT4_avx2_sss_loop
+	VZEROUPPER
+	RET
+
+// func chFFT4_avx2_sgg(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chFFT4_avx2_sgg(SB), NOSPLIT, $288-56
+	MOVQ         tbl+48(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVL         a+32(FP), CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, (SP)
+	MOVL         b+36(FP), CX
+	MOVBQZX      CL, DX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	SHLQ         $0x05, BX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, 32(SP)
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 64(SP)
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 96(SP)
+	MOVL         c+40(FP), CX
+	MOVBQZX      CL, DX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	SHLQ         $0x05, BX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, 128(SP)
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 160(SP)
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 192(SP)
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+
+chFFT4_avx2_sgg_loop:
+	VMOVDQU        (CX), Y1
+	VMOVDQU        32(CX), Y2
+	VMOVDQU        (DX), Y3
+	VMOVDQU        32(DX), Y4
+	VMOVDQU        (BX), Y5
+	VMOVDQU        32(BX), Y6
+	VMOVDQU        (SI), Y7
+	VMOVDQU        32(SI), Y8
+	VBROADCASTI128 (SP), Y11
+	VBROADCASTI128 16(SP), Y12
+	VPSRLQ         $0x04, Y5, Y10
+	VPAND          Y0, Y5, Y9
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y9, Y11, Y9
+	VPSHUFB        Y10, Y12, Y10
+	VPXOR          Y10, Y9, Y9
+	VPSRLQ         $0x04, Y6, Y13
+	VPAND          Y0, Y6, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y10, Y2, Y2
+	VPXOR          Y1, Y5, Y5
+	VPXOR          Y2, Y6, Y6
+	VBROADCASTI128 (SP), Y11
+	VBROADCASTI128 16(SP), Y12
+	VPSRLQ         $0x04, Y7, Y10
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y9, Y11, Y9
+	VPSHUFB        Y10, Y12, Y10
+	VPXOR          Y10, Y9, Y9
+	VPSRLQ         $0x04, Y8, Y13
+	VPAND          Y0, Y8, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y10, Y4, Y4
+	VPXOR          Y3, Y7, Y7
+	VPXOR          Y4, Y8, Y8
+	VPXOR          Y3, Y4, Y9
+	VBROADCASTI128 32(SP), Y11
+	VBROADCASTI128 48(SP), Y12
+	VPSRLQ         $0x04, Y3, Y13
+	VPAND          Y0, Y3, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VBROADCASTI128 64(SP), Y12
+	VBROADCASTI128 80(SP), Y13
+	VPSRLQ         $0x04, Y4, Y14
+	VPAND          Y0, Y4, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y1, Y1
+	VPXOR          Y11, Y1, Y1
+	VBROADCASTI128 96(SP), Y12
+	VBROADCASTI128 112(SP), Y13
+	VPSRLQ         $0x04, Y9, Y14
+	VPAND          Y0, Y9, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y2, Y2
+	VPXOR          Y11, Y2, Y2
+	VPXOR          Y1, Y3, Y3
+	VPXOR          Y2, Y4, Y4
+	VPXOR          Y7, Y8, Y9
+	VBROADCASTI128 128(SP), Y11
+	VBROADCASTI128 144(SP), Y12
+	VPSRLQ         $0x04, Y7, Y13
+	VPAND          Y0, Y7, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VBROADCASTI128 160(SP), Y12
+	VBROADCASTI128 176(SP), Y13
+	VPSRLQ         $0x04, Y8, Y14
+	VPAND          Y0, Y8, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y5, Y5
+	VPXOR          Y11, Y5, Y5
+	VBROADCASTI128 192(SP), Y12
+	VBROADCASTI128 208(SP), Y13
+	VPSRLQ         $0x04, Y9, Y14
+	VPAND          Y0, Y9, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y6, Y6
+	VPXOR          Y11, Y6, Y6
+	VPXOR          Y5, Y7, Y7
+	VPXOR          Y6, Y8, Y8
+	VMOVDQU        Y1, (CX)
+	VMOVDQU        Y2, 32(CX)
+	VMOVDQU        Y3, (DX)
+	VMOVDQU        Y4, 32(DX)
+	VMOVDQU        Y5, (BX)
+	VMOVDQU        Y6, 32(BX)
+	VMOVDQU        Y7, (SI)
+	VMOVDQU        Y8, 32(SI)
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, DX
+	ADDQ           $0x40, BX
+	ADDQ           $0x40, SI
+	SUBQ           $0x40, AX
+	JNZ            chFFT4_avx2_sgg_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4_avx2_sgg(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chIFFT4_avx2_sgg(SB), NOSPLIT, $288-56
+	MOVQ         tbl+48(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVL         a+32(FP), CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, (SP)
+	MOVL         b+36(FP), CX
+	MOVBQZX      CL, DX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	SHLQ         $0x05, BX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, 32(SP)
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 64(SP)
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 96(SP)
+	MOVL         c+40(FP), CX
+	MOVBQZX      CL, DX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	SHLQ         $0x05, BX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, 128(SP)
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 160(SP)
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 192(SP)
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+
+chIFFT4_avx2_sgg_loop:
+	VMOVDQU        (CX), Y1
+	VMOVDQU        32(CX), Y2
+	VMOVDQU        (DX), Y3
+	VMOVDQU        32(DX), Y4
+	VMOVDQU        (BX), Y5
+	VMOVDQU        32(BX), Y6
+	VMOVDQU        (SI), Y7
+	VMOVDQU        32(SI), Y8
+	VPXOR          Y5, Y7, Y7
+	VPXOR          Y6, Y8, Y8
+	VPXOR          Y7, Y8, Y9
+	VBROADCASTI128 128(SP), Y11
+	VBROADCASTI128 144(SP), Y12
+	VPSRLQ         $0x04, Y7, Y13
+	VPAND          Y0, Y7, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VBROADCASTI128 160(SP), Y12
+	VBROADCASTI128 176(SP), Y13
+	VPSRLQ         $0x04, Y8, Y14
+	VPAND          Y0, Y8, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y5, Y5
+	VPXOR          Y11, Y5, Y5
+	VBROADCASTI128 192(SP), Y12
+	VBROADCASTI128 208(SP), Y13
+	VPSRLQ         $0x04, Y9, Y14
+	VPAND          Y0, Y9, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y6, Y6
+	VPXOR          Y11, Y6, Y6
+	VPXOR          Y1, Y3, Y3
+	VPXOR          Y2, Y4, Y4
+	VPXOR          Y3, Y4, Y9
+	VBROADCASTI128 32(SP), Y11
+	VBROADCASTI128 48(SP), Y12
+	VPSRLQ         $0x04, Y3, Y13
+	VPAND          Y0, Y3, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VBROADCASTI128 64(SP), Y12
+	VBROADCASTI128 80(SP), Y13
+	VPSRLQ         $0x04, Y4, Y14
+	VPAND          Y0, Y4, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y1, Y1
+	VPXOR          Y11, Y1, Y1
+	VBROADCASTI128 96(SP), Y12
+	VBROADCASTI128 112(SP), Y13
+	VPSRLQ         $0x04, Y9, Y14
+	VPAND          Y0, Y9, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y2, Y2
+	VPXOR          Y11, Y2, Y2
+	VPXOR          Y3, Y7, Y7
+	VPXOR          Y4, Y8, Y8
+	VBROADCASTI128 (SP), Y11
+	VBROADCASTI128 16(SP), Y12
+	VPSRLQ         $0x04, Y7, Y10
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y9, Y11, Y9
+	VPSHUFB        Y10, Y12, Y10
+	VPXOR          Y10, Y9, Y9
+	VPSRLQ         $0x04, Y8, Y13
+	VPAND          Y0, Y8, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y10, Y4, Y4
+	VPXOR          Y1, Y5, Y5
+	VPXOR          Y2, Y6, Y6
+	VBROADCASTI128 (SP), Y11
+	VBROADCASTI128 16(SP), Y12
+	VPSRLQ         $0x04, Y5, Y10
+	VPAND          Y0, Y5, Y9
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y9, Y11, Y9
+	VPSHUFB        Y10, Y12, Y10
+	VPXOR          Y10, Y9, Y9
+	VPSRLQ         $0x04, Y6, Y13
+	VPAND          Y0, Y6, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y10, Y2, Y2
+	VMOVDQU        Y1, (CX)
+	VMOVDQU        Y2, 32(CX)
+	VMOVDQU        Y3, (DX)
+	VMOVDQU        Y4, 32(DX)
+	VMOVDQU        Y5, (BX)
+	VMOVDQU        Y6, 32(BX)
+	VMOVDQU        Y7, (SI)
+	VMOVDQU        Y8, 32(SI)
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, DX
+	ADDQ           $0x40, BX
+	ADDQ           $0x40, SI
+	SUBQ           $0x40, AX
+	JNZ            chIFFT4_avx2_sgg_loop
+	VZEROUPPER
+	RET
+
+// func chFFT4_avx2_ggg(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chFFT4_avx2_ggg(SB), NOSPLIT, $288-56
+	MOVQ         tbl+48(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVL         a+32(FP), CX
+	MOVBQZX      CL, DX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	SHLQ         $0x05, BX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, (SP)
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 32(SP)
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 64(SP)
+	MOVL         b+36(FP), CX
+	MOVBQZX      CL, DX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	SHLQ         $0x05, BX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, 96(SP)
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 128(SP)
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 160(SP)
+	MOVL         c+40(FP), CX
+	MOVBQZX      CL, DX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	SHLQ         $0x05, BX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, 192(SP)
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 224(SP)
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 256(SP)
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+
+chFFT4_avx2_ggg_loop:
+	VMOVDQU        (CX), Y1
+	VMOVDQU        32(CX), Y2
+	VMOVDQU        (DX), Y3
+	VMOVDQU        32(DX), Y4
+	VMOVDQU        (BX), Y5
+	VMOVDQU        32(BX), Y6
+	VMOVDQU        (SI), Y7
+	VMOVDQU        32(SI), Y8
+	VPXOR          Y5, Y6, Y9
+	VBROADCASTI128 (SP), Y11
+	VBROADCASTI128 16(SP), Y12
+	VPSRLQ         $0x04, Y5, Y13
+	VPAND          Y0, Y5, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VBROADCASTI128 32(SP), Y12
+	VBROADCASTI128 48(SP), Y13
+	VPSRLQ         $0x04, Y6, Y14
+	VPAND          Y0, Y6, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y1, Y1
+	VPXOR          Y11, Y1, Y1
+	VBROADCASTI128 64(SP), Y12
+	VBROADCASTI128 80(SP), Y13
+	VPSRLQ         $0x04, Y9, Y14
+	VPAND          Y0, Y9, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y2, Y2
+	VPXOR          Y11, Y2, Y2
+	VPXOR          Y1, Y5, Y5
+	VPXOR          Y2, Y6, Y6
+	VPXOR          Y7, Y8, Y9
+	VBROADCASTI128 (SP), Y11
+	VBROADCASTI128 16(SP), Y12
+	VPSRLQ         $0x04, Y7, Y13
+	VPAND          Y0, Y7, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VBROADCASTI128 32(SP), Y12
+	VBROADCASTI128 48(SP), Y13
+	VPSRLQ         $0x04, Y8, Y14
+	VPAND          Y0, Y8, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y3, Y3
+	VPXOR          Y11, Y3, Y3
+	VBROADCASTI128 64(SP), Y12
+	VBROADCASTI128 80(SP), Y13
+	VPSRLQ         $0x04, Y9, Y14
+	VPAND          Y0, Y9, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y4, Y4
+	VPXOR          Y11, Y4, Y4
+	VPXOR          Y3, Y7, Y7
+	VPXOR          Y4, Y8, Y8
+	VPXOR          Y3, Y4, Y9
+	VBROADCASTI128 96(SP), Y11
+	VBROADCASTI128 112(SP), Y12
+	VPSRLQ         $0x04, Y3, Y13
+	VPAND          Y0, Y3, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VBROADCASTI128 128(SP), Y12
+	VBROADCASTI128 144(SP), Y13
+	VPSRLQ         $0x04, Y4, Y14
+	VPAND          Y0, Y4, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y1, Y1
+	VPXOR          Y11, Y1, Y1
+	VBROADCASTI128 160(SP), Y12
+	VBROADCASTI128 176(SP), Y13
+	VPSRLQ         $0x04, Y9, Y14
+	VPAND          Y0, Y9, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y2, Y2
+	VPXOR          Y11, Y2, Y2
+	VPXOR          Y1, Y3, Y3
+	VPXOR          Y2, Y4, Y4
+	VPXOR          Y7, Y8, Y9
+	VBROADCASTI128 192(SP), Y11
+	VBROADCASTI128 208(SP), Y12
+	VPSRLQ         $0x04, Y7, Y13
+	VPAND          Y0, Y7, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VBROADCASTI128 224(SP), Y12
+	VBROADCASTI128 240(SP), Y13
+	VPSRLQ         $0x04, Y8, Y14
+	VPAND          Y0, Y8, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y5, Y5
+	VPXOR          Y11, Y5, Y5
+	VBROADCASTI128 256(SP), Y12
+	VBROADCASTI128 272(SP), Y13
+	VPSRLQ         $0x04, Y9, Y14
+	VPAND          Y0, Y9, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y6, Y6
+	VPXOR          Y11, Y6, Y6
+	VPXOR          Y5, Y7, Y7
+	VPXOR          Y6, Y8, Y8
+	VMOVDQU        Y1, (CX)
+	VMOVDQU        Y2, 32(CX)
+	VMOVDQU        Y3, (DX)
+	VMOVDQU        Y4, 32(DX)
+	VMOVDQU        Y5, (BX)
+	VMOVDQU        Y6, 32(BX)
+	VMOVDQU        Y7, (SI)
+	VMOVDQU        Y8, 32(SI)
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, DX
+	ADDQ           $0x40, BX
+	ADDQ           $0x40, SI
+	SUBQ           $0x40, AX
+	JNZ            chFFT4_avx2_ggg_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4_avx2_ggg(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chIFFT4_avx2_ggg(SB), NOSPLIT, $288-56
+	MOVQ         tbl+48(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVL         a+32(FP), CX
+	MOVBQZX      CL, DX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	SHLQ         $0x05, BX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, (SP)
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 32(SP)
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 64(SP)
+	MOVL         b+36(FP), CX
+	MOVBQZX      CL, DX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	SHLQ         $0x05, BX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, 96(SP)
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 128(SP)
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 160(SP)
+	MOVL         c+40(FP), CX
+	MOVBQZX      CL, DX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	SHLQ         $0x05, BX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, 192(SP)
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 224(SP)
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 256(SP)
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+
+chIFFT4_avx2_ggg_loop:
+	VMOVDQU        (CX), Y1
+	VMOVDQU        32(CX), Y2
+	VMOVDQU        (DX), Y3
+	VMOVDQU        32(DX), Y4
+	VMOVDQU        (BX), Y5
+	VMOVDQU        32(BX), Y6
+	VMOVDQU        (SI), Y7
+	VMOVDQU        32(SI), Y8
+	VPXOR          Y5, Y7, Y7
+	VPXOR          Y6, Y8, Y8
+	VPXOR          Y7, Y8, Y9
+	VBROADCASTI128 192(SP), Y11
+	VBROADCASTI128 208(SP), Y12
+	VPSRLQ         $0x04, Y7, Y13
+	VPAND          Y0, Y7, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VBROADCASTI128 224(SP), Y12
+	VBROADCASTI128 240(SP), Y13
+	VPSRLQ         $0x04, Y8, Y14
+	VPAND          Y0, Y8, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y5, Y5
+	VPXOR          Y11, Y5, Y5
+	VBROADCASTI128 256(SP), Y12
+	VBROADCASTI128 272(SP), Y13
+	VPSRLQ         $0x04, Y9, Y14
+	VPAND          Y0, Y9, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y6, Y6
+	VPXOR          Y11, Y6, Y6
+	VPXOR          Y1, Y3, Y3
+	VPXOR          Y2, Y4, Y4
+	VPXOR          Y3, Y4, Y9
+	VBROADCASTI128 96(SP), Y11
+	VBROADCASTI128 112(SP), Y12
+	VPSRLQ         $0x04, Y3, Y13
+	VPAND          Y0, Y3, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VBROADCASTI128 128(SP), Y12
+	VBROADCASTI128 144(SP), Y13
+	VPSRLQ         $0x04, Y4, Y14
+	VPAND          Y0, Y4, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y1, Y1
+	VPXOR          Y11, Y1, Y1
+	VBROADCASTI128 160(SP), Y12
+	VBROADCASTI128 176(SP), Y13
+	VPSRLQ         $0x04, Y9, Y14
+	VPAND          Y0, Y9, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y2, Y2
+	VPXOR          Y11, Y2, Y2
+	VPXOR          Y3, Y7, Y7
+	VPXOR          Y4, Y8, Y8
+	VPXOR          Y7, Y8, Y9
+	VBROADCASTI128 (SP), Y11
+	VBROADCASTI128 16(SP), Y12
+	VPSRLQ         $0x04, Y7, Y13
+	VPAND          Y0, Y7, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VBROADCASTI128 32(SP), Y12
+	VBROADCASTI128 48(SP), Y13
+	VPSRLQ         $0x04, Y8, Y14
+	VPAND          Y0, Y8, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y3, Y3
+	VPXOR          Y11, Y3, Y3
+	VBROADCASTI128 64(SP), Y12
+	VBROADCASTI128 80(SP), Y13
+	VPSRLQ         $0x04, Y9, Y14
+	VPAND          Y0, Y9, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y4, Y4
+	VPXOR          Y11, Y4, Y4
+	VPXOR          Y1, Y5, Y5
+	VPXOR          Y2, Y6, Y6
+	VPXOR          Y5, Y6, Y9
+	VBROADCASTI128 (SP), Y11
+	VBROADCASTI128 16(SP), Y12
+	VPSRLQ         $0x04, Y5, Y13
+	VPAND          Y0, Y5, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VBROADCASTI128 32(SP), Y12
+	VBROADCASTI128 48(SP), Y13
+	VPSRLQ         $0x04, Y6, Y14
+	VPAND          Y0, Y6, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y1, Y1
+	VPXOR          Y11, Y1, Y1
+	VBROADCASTI128 64(SP), Y12
+	VBROADCASTI128 80(SP), Y13
+	VPSRLQ         $0x04, Y9, Y14
+	VPAND          Y0, Y9, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y2, Y2
+	VPXOR          Y11, Y2, Y2
+	VMOVDQU        Y1, (CX)
+	VMOVDQU        Y2, 32(CX)
+	VMOVDQU        Y3, (DX)
+	VMOVDQU        Y4, 32(DX)
+	VMOVDQU        Y5, (BX)
+	VMOVDQU        Y6, 32(BX)
+	VMOVDQU        Y7, (SI)
+	VMOVDQU        Y8, 32(SI)
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, DX
+	ADDQ           $0x40, BX
+	ADDQ           $0x40, SI
+	SUBQ           $0x40, AX
+	JNZ            chIFFT4_avx2_ggg_loop
+	VZEROUPPER
+	RET
+
+// func chFFT4_avx2_zzs(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chFFT4_avx2_zzs(SB), NOSPLIT, $288-56
+	MOVQ         tbl+48(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVL         c+40(FP), CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, (SP)
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+
+chFFT4_avx2_zzs_loop:
+	VMOVDQU        (CX), Y1
+	VMOVDQU        32(CX), Y2
+	VMOVDQU        (DX), Y3
+	VMOVDQU        32(DX), Y4
+	VMOVDQU        (BX), Y5
+	VMOVDQU        32(BX), Y6
+	VMOVDQU        (SI), Y7
+	VMOVDQU        32(SI), Y8
+	VPXOR          Y1, Y5, Y5
+	VPXOR          Y2, Y6, Y6
+	VPXOR          Y3, Y7, Y7
+	VPXOR          Y4, Y8, Y8
+	VPXOR          Y1, Y3, Y3
+	VPXOR          Y2, Y4, Y4
+	VBROADCASTI128 (SP), Y11
+	VBROADCASTI128 16(SP), Y12
+	VPSRLQ         $0x04, Y7, Y10
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y9, Y11, Y9
+	VPSHUFB        Y10, Y12, Y10
+	VPXOR          Y10, Y9, Y9
+	VPSRLQ         $0x04, Y8, Y13
+	VPAND          Y0, Y8, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y10, Y6, Y6
+	VPXOR          Y5, Y7, Y7
+	VPXOR          Y6, Y8, Y8
+	VMOVDQU        Y1, (CX)
+	VMOVDQU        Y2, 32(CX)
+	VMOVDQU        Y3, (DX)
+	VMOVDQU        Y4, 32(DX)
+	VMOVDQU        Y5, (BX)
+	VMOVDQU        Y6, 32(BX)
+	VMOVDQU        Y7, (SI)
+	VMOVDQU        Y8, 32(SI)
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, DX
+	ADDQ           $0x40, BX
+	ADDQ           $0x40, SI
+	SUBQ           $0x40, AX
+	JNZ            chFFT4_avx2_zzs_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4_avx2_zzs(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chIFFT4_avx2_zzs(SB), NOSPLIT, $288-56
+	MOVQ         tbl+48(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVL         c+40(FP), CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, (SP)
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+
+chIFFT4_avx2_zzs_loop:
+	VMOVDQU        (CX), Y1
+	VMOVDQU        32(CX), Y2
+	VMOVDQU        (DX), Y3
+	VMOVDQU        32(DX), Y4
+	VMOVDQU        (BX), Y5
+	VMOVDQU        32(BX), Y6
+	VMOVDQU        (SI), Y7
+	VMOVDQU        32(SI), Y8
+	VPXOR          Y5, Y7, Y7
+	VPXOR          Y6, Y8, Y8
+	VBROADCASTI128 (SP), Y11
+	VBROADCASTI128 16(SP), Y12
+	VPSRLQ         $0x04, Y7, Y10
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y9, Y11, Y9
+	VPSHUFB        Y10, Y12, Y10
+	VPXOR          Y10, Y9, Y9
+	VPSRLQ         $0x04, Y8, Y13
+	VPAND          Y0, Y8, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y10, Y6, Y6
+	VPXOR          Y1, Y3, Y3
+	VPXOR          Y2, Y4, Y4
+	VPXOR          Y3, Y7, Y7
+	VPXOR          Y4, Y8, Y8
+	VPXOR          Y1, Y5, Y5
+	VPXOR          Y2, Y6, Y6
+	VMOVDQU        Y1, (CX)
+	VMOVDQU        Y2, 32(CX)
+	VMOVDQU        Y3, (DX)
+	VMOVDQU        Y4, 32(DX)
+	VMOVDQU        Y5, (BX)
+	VMOVDQU        Y6, 32(BX)
+	VMOVDQU        Y7, (SI)
+	VMOVDQU        Y8, 32(SI)
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, DX
+	ADDQ           $0x40, BX
+	ADDQ           $0x40, SI
+	SUBQ           $0x40, AX
+	JNZ            chIFFT4_avx2_zzs_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4Acc_avx2_sss(buf []byte, acc []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chIFFT4Acc_avx2_sss(SB), NOSPLIT, $288-80
+	MOVQ         tbl+72(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVL         a+56(FP), CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, (SP)
+	MOVL         b+60(FP), CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 32(SP)
+	MOVL         c+64(FP), CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 64(SP)
+	MOVQ         dist+48(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	MOVQ         acc_base+24(FP), DX
+	SUBQ         CX, DX
+	LEAQ         (CX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+	LEAQ         (SI)(AX*1), DI
+
+chIFFT4Acc_avx2_sss_loop:
+	VMOVDQU        (CX), Y1
+	VMOVDQU        32(CX), Y2
+	VMOVDQU        (BX), Y3
+	VMOVDQU        32(BX), Y4
+	VMOVDQU        (SI), Y5
+	VMOVDQU        32(SI), Y6
+	VMOVDQU        (DI), Y7
+	VMOVDQU        32(DI), Y8
+	VPXOR          Y5, Y7, Y7
+	VPXOR          Y6, Y8, Y8
+	VBROADCASTI128 64(SP), Y11
+	VBROADCASTI128 80(SP), Y12
+	VPSRLQ         $0x04, Y7, Y10
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y9, Y11, Y9
+	VPSHUFB        Y10, Y12, Y10
+	VPXOR          Y10, Y9, Y9
+	VPSRLQ         $0x04, Y8, Y13
+	VPAND          Y0, Y8, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y10, Y6, Y6
+	VPXOR          Y1, Y3, Y3
+	VPXOR          Y2, Y4, Y4
+	VBROADCASTI128 32(SP), Y11
+	VBROADCASTI128 48(SP), Y12
+	VPSRLQ         $0x04, Y3, Y10
+	VPAND          Y0, Y3, Y9
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y9, Y11, Y9
+	VPSHUFB        Y10, Y12, Y10
+	VPXOR          Y10, Y9, Y9
+	VPSRLQ         $0x04, Y4, Y13
+	VPAND          Y0, Y4, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y10, Y2, Y2
+	VPXOR          Y3, Y7, Y7
+	VPXOR          Y4, Y8, Y8
+	VBROADCASTI128 (SP), Y11
+	VBROADCASTI128 16(SP), Y12
+	VPSRLQ         $0x04, Y7, Y10
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y9, Y11, Y9
+	VPSHUFB        Y10, Y12, Y10
+	VPXOR          Y10, Y9, Y9
+	VPSRLQ         $0x04, Y8, Y13
+	VPAND          Y0, Y8, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y10, Y4, Y4
+	VPXOR          Y1, Y5, Y5
+	VPXOR          Y2, Y6, Y6
+	VBROADCASTI128 (SP), Y11
+	VBROADCASTI128 16(SP), Y12
+	VPSRLQ         $0x04, Y5, Y10
+	VPAND          Y0, Y5, Y9
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y9, Y11, Y9
+	VPSHUFB        Y10, Y12, Y10
+	VPXOR          Y10, Y9, Y9
+	VPSRLQ         $0x04, Y6, Y13
+	VPAND          Y0, Y6, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y10, Y2, Y2
+	VPXOR          (CX)(DX*1), Y1, Y1
+	VPXOR          32(CX)(DX*1), Y2, Y2
+	VMOVDQU        Y1, (CX)(DX*1)
+	VMOVDQU        Y2, 32(CX)(DX*1)
+	VPXOR          (BX)(DX*1), Y3, Y3
+	VPXOR          32(BX)(DX*1), Y4, Y4
+	VMOVDQU        Y3, (BX)(DX*1)
+	VMOVDQU        Y4, 32(BX)(DX*1)
+	VPXOR          (SI)(DX*1), Y5, Y5
+	VPXOR          32(SI)(DX*1), Y6, Y6
+	VMOVDQU        Y5, (SI)(DX*1)
+	VMOVDQU        Y6, 32(SI)(DX*1)
+	VPXOR          (DI)(DX*1), Y7, Y7
+	VPXOR          32(DI)(DX*1), Y8, Y8
+	VMOVDQU        Y7, (DI)(DX*1)
+	VMOVDQU        Y8, 32(DI)(DX*1)
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, BX
+	ADDQ           $0x40, SI
+	ADDQ           $0x40, DI
+	SUBQ           $0x40, AX
+	JNZ            chIFFT4Acc_avx2_sss_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4In_avx2_sss(dst []byte, src [][]byte, n int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chIFFT4In_avx2_sss(SB), NOSPLIT, $288-80
+	MOVQ         tbl+72(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVL         a+56(FP), CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, (SP)
+	MOVL         b+60(FP), CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 32(SP)
+	MOVL         c+64(FP), CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 64(SP)
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         (CX), DX
+	MOVQ         24(CX), BX
+	MOVQ         48(CX), SI
+	MOVQ         72(CX), CX
+	MOVQ         dst_base+0(FP), DI
+	LEAQ         (DI)(AX*1), R8
+	LEAQ         (R8)(AX*1), R9
+	LEAQ         (R9)(AX*1), R10
+
+chIFFT4In_avx2_sss_loop:
+	VMOVDQU        (DX), Y1
+	VMOVDQU        32(DX), Y2
+	VMOVDQU        (BX), Y3
+	VMOVDQU        32(BX), Y4
+	VMOVDQU        (SI), Y5
+	VMOVDQU        32(SI), Y6
+	VMOVDQU        (CX), Y7
+	VMOVDQU        32(CX), Y8
+	VPXOR          Y5, Y7, Y7
+	VPXOR          Y6, Y8, Y8
+	VBROADCASTI128 64(SP), Y11
+	VBROADCASTI128 80(SP), Y12
+	VPSRLQ         $0x04, Y7, Y10
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y9, Y11, Y9
+	VPSHUFB        Y10, Y12, Y10
+	VPXOR          Y10, Y9, Y9
+	VPSRLQ         $0x04, Y8, Y13
+	VPAND          Y0, Y8, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y10, Y6, Y6
+	VPXOR          Y1, Y3, Y3
+	VPXOR          Y2, Y4, Y4
+	VBROADCASTI128 32(SP), Y11
+	VBROADCASTI128 48(SP), Y12
+	VPSRLQ         $0x04, Y3, Y10
+	VPAND          Y0, Y3, Y9
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y9, Y11, Y9
+	VPSHUFB        Y10, Y12, Y10
+	VPXOR          Y10, Y9, Y9
+	VPSRLQ         $0x04, Y4, Y13
+	VPAND          Y0, Y4, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y10, Y2, Y2
+	VPXOR          Y3, Y7, Y7
+	VPXOR          Y4, Y8, Y8
+	VBROADCASTI128 (SP), Y11
+	VBROADCASTI128 16(SP), Y12
+	VPSRLQ         $0x04, Y7, Y10
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y9, Y11, Y9
+	VPSHUFB        Y10, Y12, Y10
+	VPXOR          Y10, Y9, Y9
+	VPSRLQ         $0x04, Y8, Y13
+	VPAND          Y0, Y8, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y10, Y4, Y4
+	VPXOR          Y1, Y5, Y5
+	VPXOR          Y2, Y6, Y6
+	VBROADCASTI128 (SP), Y11
+	VBROADCASTI128 16(SP), Y12
+	VPSRLQ         $0x04, Y5, Y10
+	VPAND          Y0, Y5, Y9
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y9, Y11, Y9
+	VPSHUFB        Y10, Y12, Y10
+	VPXOR          Y10, Y9, Y9
+	VPSRLQ         $0x04, Y6, Y13
+	VPAND          Y0, Y6, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y10, Y2, Y2
+	VMOVDQU        Y1, (DI)
+	VMOVDQU        Y2, 32(DI)
+	VMOVDQU        Y3, (R8)
+	VMOVDQU        Y4, 32(R8)
+	VMOVDQU        Y5, (R9)
+	VMOVDQU        Y6, 32(R9)
+	VMOVDQU        Y7, (R10)
+	VMOVDQU        Y8, 32(R10)
+	ADDQ           $0x40, DX
+	ADDQ           $0x40, BX
+	ADDQ           $0x40, SI
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, DI
+	ADDQ           $0x40, R8
+	ADDQ           $0x40, R9
+	ADDQ           $0x40, R10
+	SUBQ           $0x40, AX
+	JNZ            chIFFT4In_avx2_sss_loop
+	VZEROUPPER
+	RET
+
+// func chFFT4Out_avx2_sss(src []byte, dst [][]byte, n int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chFFT4Out_avx2_sss(SB), NOSPLIT, $288-80
+	MOVQ         tbl+72(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVL         a+56(FP), CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, (SP)
+	MOVL         b+60(FP), CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 32(SP)
+	MOVL         c+64(FP), CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 64(SP)
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+	MOVQ         dst_base+24(FP), DI
+	MOVQ         (DI), R8
+	MOVQ         24(DI), R9
+	MOVQ         48(DI), R10
+	MOVQ         72(DI), DI
+
+chFFT4Out_avx2_sss_loop:
+	VMOVDQU        (CX), Y1
+	VMOVDQU        32(CX), Y2
+	VMOVDQU        (DX), Y3
+	VMOVDQU        32(DX), Y4
+	VMOVDQU        (BX), Y5
+	VMOVDQU        32(BX), Y6
+	VMOVDQU        (SI), Y7
+	VMOVDQU        32(SI), Y8
+	VBROADCASTI128 (SP), Y11
+	VBROADCASTI128 16(SP), Y12
+	VPSRLQ         $0x04, Y5, Y10
+	VPAND          Y0, Y5, Y9
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y9, Y11, Y9
+	VPSHUFB        Y10, Y12, Y10
+	VPXOR          Y10, Y9, Y9
+	VPSRLQ         $0x04, Y6, Y13
+	VPAND          Y0, Y6, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y10, Y2, Y2
+	VPXOR          Y1, Y5, Y5
+	VPXOR          Y2, Y6, Y6
+	VBROADCASTI128 (SP), Y11
+	VBROADCASTI128 16(SP), Y12
+	VPSRLQ         $0x04, Y7, Y10
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y9, Y11, Y9
+	VPSHUFB        Y10, Y12, Y10
+	VPXOR          Y10, Y9, Y9
+	VPSRLQ         $0x04, Y8, Y13
+	VPAND          Y0, Y8, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y10, Y4, Y4
+	VPXOR          Y3, Y7, Y7
+	VPXOR          Y4, Y8, Y8
+	VBROADCASTI128 32(SP), Y11
+	VBROADCASTI128 48(SP), Y12
+	VPSRLQ         $0x04, Y3, Y10
+	VPAND          Y0, Y3, Y9
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y9, Y11, Y9
+	VPSHUFB        Y10, Y12, Y10
+	VPXOR          Y10, Y9, Y9
+	VPSRLQ         $0x04, Y4, Y13
+	VPAND          Y0, Y4, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y10, Y2, Y2
+	VPXOR          Y1, Y3, Y3
+	VPXOR          Y2, Y4, Y4
+	VBROADCASTI128 64(SP), Y11
+	VBROADCASTI128 80(SP), Y12
+	VPSRLQ         $0x04, Y7, Y10
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y10, Y10
+	VPSHUFB        Y9, Y11, Y9
+	VPSHUFB        Y10, Y12, Y10
+	VPXOR          Y10, Y9, Y9
+	VPSRLQ         $0x04, Y8, Y13
+	VPAND          Y0, Y8, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y10, Y6, Y6
+	VPXOR          Y5, Y7, Y7
+	VPXOR          Y6, Y8, Y8
+	VMOVDQU        Y1, (R8)
+	VMOVDQU        Y2, 32(R8)
+	VMOVDQU        Y3, (R9)
+	VMOVDQU        Y4, 32(R9)
+	VMOVDQU        Y5, (R10)
+	VMOVDQU        Y6, 32(R10)
+	VMOVDQU        Y7, (DI)
+	VMOVDQU        Y8, 32(DI)
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, DX
+	ADDQ           $0x40, BX
+	ADDQ           $0x40, SI
+	ADDQ           $0x40, R8
+	ADDQ           $0x40, R9
+	ADDQ           $0x40, R10
+	ADDQ           $0x40, DI
+	SUBQ           $0x40, AX
+	JNZ            chFFT4Out_avx2_sss_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4Acc_avx2_ggg(buf []byte, acc []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chIFFT4Acc_avx2_ggg(SB), NOSPLIT, $288-80
+	MOVQ         tbl+72(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVL         a+56(FP), CX
+	MOVBQZX      CL, DX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	SHLQ         $0x05, BX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, (SP)
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 32(SP)
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 64(SP)
+	MOVL         b+60(FP), CX
+	MOVBQZX      CL, DX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	SHLQ         $0x05, BX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, 96(SP)
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 128(SP)
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 160(SP)
+	MOVL         c+64(FP), CX
+	MOVBQZX      CL, DX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	SHLQ         $0x05, BX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, 192(SP)
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 224(SP)
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 256(SP)
+	MOVQ         dist+48(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	MOVQ         acc_base+24(FP), DX
+	SUBQ         CX, DX
+	LEAQ         (CX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+	LEAQ         (SI)(AX*1), DI
+
+chIFFT4Acc_avx2_ggg_loop:
+	VMOVDQU        (CX), Y1
+	VMOVDQU        32(CX), Y2
+	VMOVDQU        (BX), Y3
+	VMOVDQU        32(BX), Y4
+	VMOVDQU        (SI), Y5
+	VMOVDQU        32(SI), Y6
+	VMOVDQU        (DI), Y7
+	VMOVDQU        32(DI), Y8
+	VPXOR          Y5, Y7, Y7
+	VPXOR          Y6, Y8, Y8
+	VPXOR          Y7, Y8, Y9
+	VBROADCASTI128 192(SP), Y11
+	VBROADCASTI128 208(SP), Y12
+	VPSRLQ         $0x04, Y7, Y13
+	VPAND          Y0, Y7, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VBROADCASTI128 224(SP), Y12
+	VBROADCASTI128 240(SP), Y13
+	VPSRLQ         $0x04, Y8, Y14
+	VPAND          Y0, Y8, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y5, Y5
+	VPXOR          Y11, Y5, Y5
+	VBROADCASTI128 256(SP), Y12
+	VBROADCASTI128 272(SP), Y13
+	VPSRLQ         $0x04, Y9, Y14
+	VPAND          Y0, Y9, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y6, Y6
+	VPXOR          Y11, Y6, Y6
+	VPXOR          Y1, Y3, Y3
+	VPXOR          Y2, Y4, Y4
+	VPXOR          Y3, Y4, Y9
+	VBROADCASTI128 96(SP), Y11
+	VBROADCASTI128 112(SP), Y12
+	VPSRLQ         $0x04, Y3, Y13
+	VPAND          Y0, Y3, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VBROADCASTI128 128(SP), Y12
+	VBROADCASTI128 144(SP), Y13
+	VPSRLQ         $0x04, Y4, Y14
+	VPAND          Y0, Y4, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y1, Y1
+	VPXOR          Y11, Y1, Y1
+	VBROADCASTI128 160(SP), Y12
+	VBROADCASTI128 176(SP), Y13
+	VPSRLQ         $0x04, Y9, Y14
+	VPAND          Y0, Y9, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y2, Y2
+	VPXOR          Y11, Y2, Y2
+	VPXOR          Y3, Y7, Y7
+	VPXOR          Y4, Y8, Y8
+	VPXOR          Y7, Y8, Y9
+	VBROADCASTI128 (SP), Y11
+	VBROADCASTI128 16(SP), Y12
+	VPSRLQ         $0x04, Y7, Y13
+	VPAND          Y0, Y7, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VBROADCASTI128 32(SP), Y12
+	VBROADCASTI128 48(SP), Y13
+	VPSRLQ         $0x04, Y8, Y14
+	VPAND          Y0, Y8, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y3, Y3
+	VPXOR          Y11, Y3, Y3
+	VBROADCASTI128 64(SP), Y12
+	VBROADCASTI128 80(SP), Y13
+	VPSRLQ         $0x04, Y9, Y14
+	VPAND          Y0, Y9, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y4, Y4
+	VPXOR          Y11, Y4, Y4
+	VPXOR          Y1, Y5, Y5
+	VPXOR          Y2, Y6, Y6
+	VPXOR          Y5, Y6, Y9
+	VBROADCASTI128 (SP), Y11
+	VBROADCASTI128 16(SP), Y12
+	VPSRLQ         $0x04, Y5, Y13
+	VPAND          Y0, Y5, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VBROADCASTI128 32(SP), Y12
+	VBROADCASTI128 48(SP), Y13
+	VPSRLQ         $0x04, Y6, Y14
+	VPAND          Y0, Y6, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y1, Y1
+	VPXOR          Y11, Y1, Y1
+	VBROADCASTI128 64(SP), Y12
+	VBROADCASTI128 80(SP), Y13
+	VPSRLQ         $0x04, Y9, Y14
+	VPAND          Y0, Y9, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y2, Y2
+	VPXOR          Y11, Y2, Y2
+	VPXOR          (CX)(DX*1), Y1, Y1
+	VPXOR          32(CX)(DX*1), Y2, Y2
+	VMOVDQU        Y1, (CX)(DX*1)
+	VMOVDQU        Y2, 32(CX)(DX*1)
+	VPXOR          (BX)(DX*1), Y3, Y3
+	VPXOR          32(BX)(DX*1), Y4, Y4
+	VMOVDQU        Y3, (BX)(DX*1)
+	VMOVDQU        Y4, 32(BX)(DX*1)
+	VPXOR          (SI)(DX*1), Y5, Y5
+	VPXOR          32(SI)(DX*1), Y6, Y6
+	VMOVDQU        Y5, (SI)(DX*1)
+	VMOVDQU        Y6, 32(SI)(DX*1)
+	VPXOR          (DI)(DX*1), Y7, Y7
+	VPXOR          32(DI)(DX*1), Y8, Y8
+	VMOVDQU        Y7, (DI)(DX*1)
+	VMOVDQU        Y8, 32(DI)(DX*1)
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, BX
+	ADDQ           $0x40, SI
+	ADDQ           $0x40, DI
+	SUBQ           $0x40, AX
+	JNZ            chIFFT4Acc_avx2_ggg_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4In_avx2_ggg(dst []byte, src [][]byte, n int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chIFFT4In_avx2_ggg(SB), NOSPLIT, $288-80
+	MOVQ         tbl+72(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVL         a+56(FP), CX
+	MOVBQZX      CL, DX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	SHLQ         $0x05, BX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, (SP)
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 32(SP)
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 64(SP)
+	MOVL         b+60(FP), CX
+	MOVBQZX      CL, DX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	SHLQ         $0x05, BX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, 96(SP)
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 128(SP)
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 160(SP)
+	MOVL         c+64(FP), CX
+	MOVBQZX      CL, DX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	SHLQ         $0x05, BX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, 192(SP)
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 224(SP)
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 256(SP)
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         (CX), DX
+	MOVQ         24(CX), BX
+	MOVQ         48(CX), SI
+	MOVQ         72(CX), CX
+	MOVQ         dst_base+0(FP), DI
+	LEAQ         (DI)(AX*1), R8
+	LEAQ         (R8)(AX*1), R9
+	LEAQ         (R9)(AX*1), R10
+
+chIFFT4In_avx2_ggg_loop:
+	VMOVDQU        (DX), Y1
+	VMOVDQU        32(DX), Y2
+	VMOVDQU        (BX), Y3
+	VMOVDQU        32(BX), Y4
+	VMOVDQU        (SI), Y5
+	VMOVDQU        32(SI), Y6
+	VMOVDQU        (CX), Y7
+	VMOVDQU        32(CX), Y8
+	VPXOR          Y5, Y7, Y7
+	VPXOR          Y6, Y8, Y8
+	VPXOR          Y7, Y8, Y9
+	VBROADCASTI128 192(SP), Y11
+	VBROADCASTI128 208(SP), Y12
+	VPSRLQ         $0x04, Y7, Y13
+	VPAND          Y0, Y7, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VBROADCASTI128 224(SP), Y12
+	VBROADCASTI128 240(SP), Y13
+	VPSRLQ         $0x04, Y8, Y14
+	VPAND          Y0, Y8, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y5, Y5
+	VPXOR          Y11, Y5, Y5
+	VBROADCASTI128 256(SP), Y12
+	VBROADCASTI128 272(SP), Y13
+	VPSRLQ         $0x04, Y9, Y14
+	VPAND          Y0, Y9, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y6, Y6
+	VPXOR          Y11, Y6, Y6
+	VPXOR          Y1, Y3, Y3
+	VPXOR          Y2, Y4, Y4
+	VPXOR          Y3, Y4, Y9
+	VBROADCASTI128 96(SP), Y11
+	VBROADCASTI128 112(SP), Y12
+	VPSRLQ         $0x04, Y3, Y13
+	VPAND          Y0, Y3, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VBROADCASTI128 128(SP), Y12
+	VBROADCASTI128 144(SP), Y13
+	VPSRLQ         $0x04, Y4, Y14
+	VPAND          Y0, Y4, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y1, Y1
+	VPXOR          Y11, Y1, Y1
+	VBROADCASTI128 160(SP), Y12
+	VBROADCASTI128 176(SP), Y13
+	VPSRLQ         $0x04, Y9, Y14
+	VPAND          Y0, Y9, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y2, Y2
+	VPXOR          Y11, Y2, Y2
+	VPXOR          Y3, Y7, Y7
+	VPXOR          Y4, Y8, Y8
+	VPXOR          Y7, Y8, Y9
+	VBROADCASTI128 (SP), Y11
+	VBROADCASTI128 16(SP), Y12
+	VPSRLQ         $0x04, Y7, Y13
+	VPAND          Y0, Y7, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VBROADCASTI128 32(SP), Y12
+	VBROADCASTI128 48(SP), Y13
+	VPSRLQ         $0x04, Y8, Y14
+	VPAND          Y0, Y8, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y3, Y3
+	VPXOR          Y11, Y3, Y3
+	VBROADCASTI128 64(SP), Y12
+	VBROADCASTI128 80(SP), Y13
+	VPSRLQ         $0x04, Y9, Y14
+	VPAND          Y0, Y9, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y4, Y4
+	VPXOR          Y11, Y4, Y4
+	VPXOR          Y1, Y5, Y5
+	VPXOR          Y2, Y6, Y6
+	VPXOR          Y5, Y6, Y9
+	VBROADCASTI128 (SP), Y11
+	VBROADCASTI128 16(SP), Y12
+	VPSRLQ         $0x04, Y5, Y13
+	VPAND          Y0, Y5, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VBROADCASTI128 32(SP), Y12
+	VBROADCASTI128 48(SP), Y13
+	VPSRLQ         $0x04, Y6, Y14
+	VPAND          Y0, Y6, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y1, Y1
+	VPXOR          Y11, Y1, Y1
+	VBROADCASTI128 64(SP), Y12
+	VBROADCASTI128 80(SP), Y13
+	VPSRLQ         $0x04, Y9, Y14
+	VPAND          Y0, Y9, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y2, Y2
+	VPXOR          Y11, Y2, Y2
+	VMOVDQU        Y1, (DI)
+	VMOVDQU        Y2, 32(DI)
+	VMOVDQU        Y3, (R8)
+	VMOVDQU        Y4, 32(R8)
+	VMOVDQU        Y5, (R9)
+	VMOVDQU        Y6, 32(R9)
+	VMOVDQU        Y7, (R10)
+	VMOVDQU        Y8, 32(R10)
+	ADDQ           $0x40, DX
+	ADDQ           $0x40, BX
+	ADDQ           $0x40, SI
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, DI
+	ADDQ           $0x40, R8
+	ADDQ           $0x40, R9
+	ADDQ           $0x40, R10
+	SUBQ           $0x40, AX
+	JNZ            chIFFT4In_avx2_ggg_loop
+	VZEROUPPER
+	RET
+
+// func chFFT4Out_avx2_ggg(src []byte, dst [][]byte, n int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chFFT4Out_avx2_ggg(SB), NOSPLIT, $288-80
+	MOVQ         tbl+72(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVL         a+56(FP), CX
+	MOVBQZX      CL, DX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	SHLQ         $0x05, BX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, (SP)
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 32(SP)
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 64(SP)
+	MOVL         b+60(FP), CX
+	MOVBQZX      CL, DX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	SHLQ         $0x05, BX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, 96(SP)
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 128(SP)
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 160(SP)
+	MOVL         c+64(FP), CX
+	MOVBQZX      CL, DX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRL         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	SHLQ         $0x05, BX
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, 192(SP)
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 224(SP)
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 256(SP)
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+	MOVQ         dst_base+24(FP), DI
+	MOVQ         (DI), R8
+	MOVQ         24(DI), R9
+	MOVQ         48(DI), R10
+	MOVQ         72(DI), DI
+
+chFFT4Out_avx2_ggg_loop:
+	VMOVDQU        (CX), Y1
+	VMOVDQU        32(CX), Y2
+	VMOVDQU        (DX), Y3
+	VMOVDQU        32(DX), Y4
+	VMOVDQU        (BX), Y5
+	VMOVDQU        32(BX), Y6
+	VMOVDQU        (SI), Y7
+	VMOVDQU        32(SI), Y8
+	VPXOR          Y5, Y6, Y9
+	VBROADCASTI128 (SP), Y11
+	VBROADCASTI128 16(SP), Y12
+	VPSRLQ         $0x04, Y5, Y13
+	VPAND          Y0, Y5, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VBROADCASTI128 32(SP), Y12
+	VBROADCASTI128 48(SP), Y13
+	VPSRLQ         $0x04, Y6, Y14
+	VPAND          Y0, Y6, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y1, Y1
+	VPXOR          Y11, Y1, Y1
+	VBROADCASTI128 64(SP), Y12
+	VBROADCASTI128 80(SP), Y13
+	VPSRLQ         $0x04, Y9, Y14
+	VPAND          Y0, Y9, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y2, Y2
+	VPXOR          Y11, Y2, Y2
+	VPXOR          Y1, Y5, Y5
+	VPXOR          Y2, Y6, Y6
+	VPXOR          Y7, Y8, Y9
+	VBROADCASTI128 (SP), Y11
+	VBROADCASTI128 16(SP), Y12
+	VPSRLQ         $0x04, Y7, Y13
+	VPAND          Y0, Y7, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VBROADCASTI128 32(SP), Y12
+	VBROADCASTI128 48(SP), Y13
+	VPSRLQ         $0x04, Y8, Y14
+	VPAND          Y0, Y8, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y3, Y3
+	VPXOR          Y11, Y3, Y3
+	VBROADCASTI128 64(SP), Y12
+	VBROADCASTI128 80(SP), Y13
+	VPSRLQ         $0x04, Y9, Y14
+	VPAND          Y0, Y9, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y4, Y4
+	VPXOR          Y11, Y4, Y4
+	VPXOR          Y3, Y7, Y7
+	VPXOR          Y4, Y8, Y8
+	VPXOR          Y3, Y4, Y9
+	VBROADCASTI128 96(SP), Y11
+	VBROADCASTI128 112(SP), Y12
+	VPSRLQ         $0x04, Y3, Y13
+	VPAND          Y0, Y3, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VBROADCASTI128 128(SP), Y12
+	VBROADCASTI128 144(SP), Y13
+	VPSRLQ         $0x04, Y4, Y14
+	VPAND          Y0, Y4, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y1, Y1
+	VPXOR          Y11, Y1, Y1
+	VBROADCASTI128 160(SP), Y12
+	VBROADCASTI128 176(SP), Y13
+	VPSRLQ         $0x04, Y9, Y14
+	VPAND          Y0, Y9, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y2, Y2
+	VPXOR          Y11, Y2, Y2
+	VPXOR          Y1, Y3, Y3
+	VPXOR          Y2, Y4, Y4
+	VPXOR          Y7, Y8, Y9
+	VBROADCASTI128 192(SP), Y11
+	VBROADCASTI128 208(SP), Y12
+	VPSRLQ         $0x04, Y7, Y13
+	VPAND          Y0, Y7, Y10
+	VPAND          Y0, Y13, Y13
+	VPSHUFB        Y10, Y11, Y10
+	VPSHUFB        Y13, Y12, Y13
+	VPXOR          Y13, Y10, Y10
+	VBROADCASTI128 224(SP), Y12
+	VBROADCASTI128 240(SP), Y13
+	VPSRLQ         $0x04, Y8, Y14
+	VPAND          Y0, Y8, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y5, Y5
+	VPXOR          Y11, Y5, Y5
+	VBROADCASTI128 256(SP), Y12
+	VBROADCASTI128 272(SP), Y13
+	VPSRLQ         $0x04, Y9, Y14
+	VPAND          Y0, Y9, Y11
+	VPAND          Y0, Y14, Y14
+	VPSHUFB        Y11, Y12, Y11
+	VPSHUFB        Y14, Y13, Y14
+	VPXOR          Y14, Y11, Y11
+	VPXOR          Y10, Y6, Y6
+	VPXOR          Y11, Y6, Y6
+	VPXOR          Y5, Y7, Y7
+	VPXOR          Y6, Y8, Y8
+	VMOVDQU        Y1, (R8)
+	VMOVDQU        Y2, 32(R8)
+	VMOVDQU        Y3, (R9)
+	VMOVDQU        Y4, 32(R9)
+	VMOVDQU        Y5, (R10)
+	VMOVDQU        Y6, 32(R10)
+	VMOVDQU        Y7, (DI)
+	VMOVDQU        Y8, 32(DI)
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, DX
+	ADDQ           $0x40, BX
+	ADDQ           $0x40, SI
+	ADDQ           $0x40, R8
+	ADDQ           $0x40, R9
+	ADDQ           $0x40, R10
+	ADDQ           $0x40, DI
+	SUBQ           $0x40, AX
+	JNZ            chFFT4Out_avx2_ggg_loop
+	VZEROUPPER
+	RET
+
+// func chFFT8_avx2(buf []byte, dist int, tw uint64, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chFFT8_avx2(SB), NOSPLIT, $288-48
+	MOVQ         tbl+40(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVQ         tw+32(FP), CX
+	MOVBQZX      CL, DX
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, SI
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, DI
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, R8
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, R9
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, (SP)
+	SHLQ         $0x05, BX
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 32(SP)
+	SHLQ         $0x05, SI
+	VMOVDQU      (AX)(SI*1), Y1
+	VMOVDQU      Y1, 64(SP)
+	SHLQ         $0x05, DI
+	VMOVDQU      (AX)(DI*1), Y1
+	VMOVDQU      Y1, 96(SP)
+	SHLQ         $0x05, R8
+	VMOVDQU      (AX)(R8*1), Y1
+	VMOVDQU      Y1, 128(SP)
+	SHLQ         $0x05, R9
+	VMOVDQU      (AX)(R9*1), Y1
+	VMOVDQU      Y1, 160(SP)
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 192(SP)
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+	LEAQ         (SI)(AX*1), DI
+	LEAQ         (DI)(AX*1), R8
+	LEAQ         (R8)(AX*1), R9
+	LEAQ         (R9)(AX*1), R10
+
+chFFT8_avx2_loop:
+	VMOVDQU        (CX), Y1
+	VMOVDQU        (DX), Y2
+	VMOVDQU        (BX), Y3
+	VMOVDQU        (SI), Y4
+	VMOVDQU        (DI), Y5
+	VMOVDQU        (R8), Y6
+	VMOVDQU        (R9), Y7
+	VMOVDQU        (R10), Y8
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y5, Y12
+	VPAND          Y0, Y5, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y1, Y5, Y5
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y6, Y12
+	VPAND          Y0, Y6, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y2, Y2
+	VPXOR          Y2, Y6, Y6
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y7, Y12
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y3, Y7, Y7
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y4, Y4
+	VPXOR          Y4, Y8, Y8
+	VBROADCASTI128 32(SP), Y10
+	VBROADCASTI128 48(SP), Y11
+	VPSRLQ         $0x04, Y3, Y12
+	VPAND          Y0, Y3, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y1, Y3, Y3
+	VBROADCASTI128 32(SP), Y10
+	VBROADCASTI128 48(SP), Y11
+	VPSRLQ         $0x04, Y4, Y12
+	VPAND          Y0, Y4, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y2, Y2
+	VPXOR          Y2, Y4, Y4
+	VBROADCASTI128 64(SP), Y10
+	VBROADCASTI128 80(SP), Y11
+	VPSRLQ         $0x04, Y7, Y12
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y5, Y7, Y7
+	VBROADCASTI128 64(SP), Y10
+	VBROADCASTI128 80(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y6, Y6
+	VPXOR          Y6, Y8, Y8
+	VBROADCASTI128 96(SP), Y10
+	VBROADCASTI128 112(SP), Y11
+	VPSRLQ         $0x04, Y2, Y12
+	VPAND          Y0, Y2, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y1, Y2, Y2
+	VBROADCASTI128 128(SP), Y10
+	VBROADCASTI128 144(SP), Y11
+	VPSRLQ         $0x04, Y4, Y12
+	VPAND          Y0, Y4, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y3, Y4, Y4
+	VBROADCASTI128 160(SP), Y10
+	VBROADCASTI128 176(SP), Y11
+	VPSRLQ         $0x04, Y6, Y12
+	VPAND          Y0, Y6, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y5, Y6, Y6
+	VBROADCASTI128 192(SP), Y10
+	VBROADCASTI128 208(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y7, Y7
+	VPXOR          Y7, Y8, Y8
+	VMOVDQU        Y1, (CX)
+	VMOVDQU        Y2, (DX)
+	VMOVDQU        Y3, (BX)
+	VMOVDQU        Y4, (SI)
+	VMOVDQU        Y5, (DI)
+	VMOVDQU        Y6, (R8)
+	VMOVDQU        Y7, (R9)
+	VMOVDQU        Y8, (R10)
+	VMOVDQU        32(CX), Y1
+	VMOVDQU        32(DX), Y2
+	VMOVDQU        32(BX), Y3
+	VMOVDQU        32(SI), Y4
+	VMOVDQU        32(DI), Y5
+	VMOVDQU        32(R8), Y6
+	VMOVDQU        32(R9), Y7
+	VMOVDQU        32(R10), Y8
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y5, Y12
+	VPAND          Y0, Y5, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y1, Y5, Y5
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y6, Y12
+	VPAND          Y0, Y6, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y2, Y2
+	VPXOR          Y2, Y6, Y6
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y7, Y12
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y3, Y7, Y7
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y4, Y4
+	VPXOR          Y4, Y8, Y8
+	VBROADCASTI128 32(SP), Y10
+	VBROADCASTI128 48(SP), Y11
+	VPSRLQ         $0x04, Y3, Y12
+	VPAND          Y0, Y3, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y1, Y3, Y3
+	VBROADCASTI128 32(SP), Y10
+	VBROADCASTI128 48(SP), Y11
+	VPSRLQ         $0x04, Y4, Y12
+	VPAND          Y0, Y4, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y2, Y2
+	VPXOR          Y2, Y4, Y4
+	VBROADCASTI128 64(SP), Y10
+	VBROADCASTI128 80(SP), Y11
+	VPSRLQ         $0x04, Y7, Y12
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y5, Y7, Y7
+	VBROADCASTI128 64(SP), Y10
+	VBROADCASTI128 80(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y6, Y6
+	VPXOR          Y6, Y8, Y8
+	VBROADCASTI128 96(SP), Y10
+	VBROADCASTI128 112(SP), Y11
+	VPSRLQ         $0x04, Y2, Y12
+	VPAND          Y0, Y2, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y1, Y2, Y2
+	VBROADCASTI128 128(SP), Y10
+	VBROADCASTI128 144(SP), Y11
+	VPSRLQ         $0x04, Y4, Y12
+	VPAND          Y0, Y4, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y3, Y4, Y4
+	VBROADCASTI128 160(SP), Y10
+	VBROADCASTI128 176(SP), Y11
+	VPSRLQ         $0x04, Y6, Y12
+	VPAND          Y0, Y6, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y5, Y6, Y6
+	VBROADCASTI128 192(SP), Y10
+	VBROADCASTI128 208(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y7, Y7
+	VPXOR          Y7, Y8, Y8
+	VMOVDQU        Y1, 32(CX)
+	VMOVDQU        Y2, 32(DX)
+	VMOVDQU        Y3, 32(BX)
+	VMOVDQU        Y4, 32(SI)
+	VMOVDQU        Y5, 32(DI)
+	VMOVDQU        Y6, 32(R8)
+	VMOVDQU        Y7, 32(R9)
+	VMOVDQU        Y8, 32(R10)
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, DX
+	ADDQ           $0x40, BX
+	ADDQ           $0x40, SI
+	ADDQ           $0x40, DI
+	ADDQ           $0x40, R8
+	ADDQ           $0x40, R9
+	ADDQ           $0x40, R10
+	SUBQ           $0x40, AX
+	JNZ            chFFT8_avx2_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT8_avx2(buf []byte, dist int, tw uint64, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chIFFT8_avx2(SB), NOSPLIT, $288-48
+	MOVQ         tbl+40(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVQ         tw+32(FP), CX
+	MOVBQZX      CL, DX
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, SI
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, DI
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, R8
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, R9
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, (SP)
+	SHLQ         $0x05, BX
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 32(SP)
+	SHLQ         $0x05, SI
+	VMOVDQU      (AX)(SI*1), Y1
+	VMOVDQU      Y1, 64(SP)
+	SHLQ         $0x05, DI
+	VMOVDQU      (AX)(DI*1), Y1
+	VMOVDQU      Y1, 96(SP)
+	SHLQ         $0x05, R8
+	VMOVDQU      (AX)(R8*1), Y1
+	VMOVDQU      Y1, 128(SP)
+	SHLQ         $0x05, R9
+	VMOVDQU      (AX)(R9*1), Y1
+	VMOVDQU      Y1, 160(SP)
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 192(SP)
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+	LEAQ         (SI)(AX*1), DI
+	LEAQ         (DI)(AX*1), R8
+	LEAQ         (R8)(AX*1), R9
+	LEAQ         (R9)(AX*1), R10
+
+chIFFT8_avx2_loop:
+	VMOVDQU        (CX), Y1
+	VMOVDQU        (DX), Y2
+	VMOVDQU        (BX), Y3
+	VMOVDQU        (SI), Y4
+	VMOVDQU        (DI), Y5
+	VMOVDQU        (R8), Y6
+	VMOVDQU        (R9), Y7
+	VMOVDQU        (R10), Y8
+	VPXOR          Y7, Y8, Y8
+	VBROADCASTI128 192(SP), Y10
+	VBROADCASTI128 208(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y7, Y7
+	VPXOR          Y5, Y6, Y6
+	VBROADCASTI128 160(SP), Y10
+	VBROADCASTI128 176(SP), Y11
+	VPSRLQ         $0x04, Y6, Y12
+	VPAND          Y0, Y6, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y3, Y4, Y4
+	VBROADCASTI128 128(SP), Y10
+	VBROADCASTI128 144(SP), Y11
+	VPSRLQ         $0x04, Y4, Y12
+	VPAND          Y0, Y4, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y1, Y2, Y2
+	VBROADCASTI128 96(SP), Y10
+	VBROADCASTI128 112(SP), Y11
+	VPSRLQ         $0x04, Y2, Y12
+	VPAND          Y0, Y2, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y6, Y8, Y8
+	VBROADCASTI128 64(SP), Y10
+	VBROADCASTI128 80(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y6, Y6
+	VPXOR          Y5, Y7, Y7
+	VBROADCASTI128 64(SP), Y10
+	VBROADCASTI128 80(SP), Y11
+	VPSRLQ         $0x04, Y7, Y12
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y2, Y4, Y4
+	VBROADCASTI128 32(SP), Y10
+	VBROADCASTI128 48(SP), Y11
+	VPSRLQ         $0x04, Y4, Y12
+	VPAND          Y0, Y4, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y2, Y2
+	VPXOR          Y1, Y3, Y3
+	VBROADCASTI128 32(SP), Y10
+	VBROADCASTI128 48(SP), Y11
+	VPSRLQ         $0x04, Y3, Y12
+	VPAND          Y0, Y3, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y4, Y8, Y8
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y4, Y4
+	VPXOR          Y3, Y7, Y7
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y7, Y12
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y2, Y6, Y6
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y6, Y12
+	VPAND          Y0, Y6, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y2, Y2
+	VPXOR          Y1, Y5, Y5
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y5, Y12
+	VPAND          Y0, Y5, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VMOVDQU        Y1, (CX)
+	VMOVDQU        Y2, (DX)
+	VMOVDQU        Y3, (BX)
+	VMOVDQU        Y4, (SI)
+	VMOVDQU        Y5, (DI)
+	VMOVDQU        Y6, (R8)
+	VMOVDQU        Y7, (R9)
+	VMOVDQU        Y8, (R10)
+	VMOVDQU        32(CX), Y1
+	VMOVDQU        32(DX), Y2
+	VMOVDQU        32(BX), Y3
+	VMOVDQU        32(SI), Y4
+	VMOVDQU        32(DI), Y5
+	VMOVDQU        32(R8), Y6
+	VMOVDQU        32(R9), Y7
+	VMOVDQU        32(R10), Y8
+	VPXOR          Y7, Y8, Y8
+	VBROADCASTI128 192(SP), Y10
+	VBROADCASTI128 208(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y7, Y7
+	VPXOR          Y5, Y6, Y6
+	VBROADCASTI128 160(SP), Y10
+	VBROADCASTI128 176(SP), Y11
+	VPSRLQ         $0x04, Y6, Y12
+	VPAND          Y0, Y6, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y3, Y4, Y4
+	VBROADCASTI128 128(SP), Y10
+	VBROADCASTI128 144(SP), Y11
+	VPSRLQ         $0x04, Y4, Y12
+	VPAND          Y0, Y4, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y1, Y2, Y2
+	VBROADCASTI128 96(SP), Y10
+	VBROADCASTI128 112(SP), Y11
+	VPSRLQ         $0x04, Y2, Y12
+	VPAND          Y0, Y2, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y6, Y8, Y8
+	VBROADCASTI128 64(SP), Y10
+	VBROADCASTI128 80(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y6, Y6
+	VPXOR          Y5, Y7, Y7
+	VBROADCASTI128 64(SP), Y10
+	VBROADCASTI128 80(SP), Y11
+	VPSRLQ         $0x04, Y7, Y12
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y2, Y4, Y4
+	VBROADCASTI128 32(SP), Y10
+	VBROADCASTI128 48(SP), Y11
+	VPSRLQ         $0x04, Y4, Y12
+	VPAND          Y0, Y4, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y2, Y2
+	VPXOR          Y1, Y3, Y3
+	VBROADCASTI128 32(SP), Y10
+	VBROADCASTI128 48(SP), Y11
+	VPSRLQ         $0x04, Y3, Y12
+	VPAND          Y0, Y3, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y4, Y8, Y8
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y4, Y4
+	VPXOR          Y3, Y7, Y7
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y7, Y12
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y2, Y6, Y6
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y6, Y12
+	VPAND          Y0, Y6, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y2, Y2
+	VPXOR          Y1, Y5, Y5
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y5, Y12
+	VPAND          Y0, Y5, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VMOVDQU        Y1, 32(CX)
+	VMOVDQU        Y2, 32(DX)
+	VMOVDQU        Y3, 32(BX)
+	VMOVDQU        Y4, 32(SI)
+	VMOVDQU        Y5, 32(DI)
+	VMOVDQU        Y6, 32(R8)
+	VMOVDQU        Y7, 32(R9)
+	VMOVDQU        Y8, 32(R10)
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, DX
+	ADDQ           $0x40, BX
+	ADDQ           $0x40, SI
+	ADDQ           $0x40, DI
+	ADDQ           $0x40, R8
+	ADDQ           $0x40, R9
+	ADDQ           $0x40, R10
+	SUBQ           $0x40, AX
+	JNZ            chIFFT8_avx2_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT8Acc_avx2(buf []byte, acc []byte, dist int, tw uint64, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chIFFT8Acc_avx2(SB), NOSPLIT, $288-72
+	MOVQ         tbl+64(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVQ         tw+56(FP), CX
+	MOVBQZX      CL, DX
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, SI
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, DI
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, R8
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, R9
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, (SP)
+	SHLQ         $0x05, BX
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 32(SP)
+	SHLQ         $0x05, SI
+	VMOVDQU      (AX)(SI*1), Y1
+	VMOVDQU      Y1, 64(SP)
+	SHLQ         $0x05, DI
+	VMOVDQU      (AX)(DI*1), Y1
+	VMOVDQU      Y1, 96(SP)
+	SHLQ         $0x05, R8
+	VMOVDQU      (AX)(R8*1), Y1
+	VMOVDQU      Y1, 128(SP)
+	SHLQ         $0x05, R9
+	VMOVDQU      (AX)(R9*1), Y1
+	VMOVDQU      Y1, 160(SP)
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 192(SP)
+	MOVQ         dist+48(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	MOVQ         acc_base+24(FP), DX
+	SUBQ         CX, DX
+	LEAQ         (CX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+	LEAQ         (SI)(AX*1), DI
+	LEAQ         (DI)(AX*1), R8
+	LEAQ         (R8)(AX*1), R9
+	LEAQ         (R9)(AX*1), R10
+	LEAQ         (R10)(AX*1), R11
+
+chIFFT8Acc_avx2_loop:
+	VMOVDQU        (CX), Y1
+	VMOVDQU        (BX), Y2
+	VMOVDQU        (SI), Y3
+	VMOVDQU        (DI), Y4
+	VMOVDQU        (R8), Y5
+	VMOVDQU        (R9), Y6
+	VMOVDQU        (R10), Y7
+	VMOVDQU        (R11), Y8
+	VPXOR          Y7, Y8, Y8
+	VBROADCASTI128 192(SP), Y10
+	VBROADCASTI128 208(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y7, Y7
+	VPXOR          Y5, Y6, Y6
+	VBROADCASTI128 160(SP), Y10
+	VBROADCASTI128 176(SP), Y11
+	VPSRLQ         $0x04, Y6, Y12
+	VPAND          Y0, Y6, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y3, Y4, Y4
+	VBROADCASTI128 128(SP), Y10
+	VBROADCASTI128 144(SP), Y11
+	VPSRLQ         $0x04, Y4, Y12
+	VPAND          Y0, Y4, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y1, Y2, Y2
+	VBROADCASTI128 96(SP), Y10
+	VBROADCASTI128 112(SP), Y11
+	VPSRLQ         $0x04, Y2, Y12
+	VPAND          Y0, Y2, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y6, Y8, Y8
+	VBROADCASTI128 64(SP), Y10
+	VBROADCASTI128 80(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y6, Y6
+	VPXOR          Y5, Y7, Y7
+	VBROADCASTI128 64(SP), Y10
+	VBROADCASTI128 80(SP), Y11
+	VPSRLQ         $0x04, Y7, Y12
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y2, Y4, Y4
+	VBROADCASTI128 32(SP), Y10
+	VBROADCASTI128 48(SP), Y11
+	VPSRLQ         $0x04, Y4, Y12
+	VPAND          Y0, Y4, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y2, Y2
+	VPXOR          Y1, Y3, Y3
+	VBROADCASTI128 32(SP), Y10
+	VBROADCASTI128 48(SP), Y11
+	VPSRLQ         $0x04, Y3, Y12
+	VPAND          Y0, Y3, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y4, Y8, Y8
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y4, Y4
+	VPXOR          Y3, Y7, Y7
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y7, Y12
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y2, Y6, Y6
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y6, Y12
+	VPAND          Y0, Y6, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y2, Y2
+	VPXOR          Y1, Y5, Y5
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y5, Y12
+	VPAND          Y0, Y5, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          (CX)(DX*1), Y1, Y1
+	VMOVDQU        Y1, (CX)(DX*1)
+	VPXOR          (BX)(DX*1), Y2, Y2
+	VMOVDQU        Y2, (BX)(DX*1)
+	VPXOR          (SI)(DX*1), Y3, Y3
+	VMOVDQU        Y3, (SI)(DX*1)
+	VPXOR          (DI)(DX*1), Y4, Y4
+	VMOVDQU        Y4, (DI)(DX*1)
+	VPXOR          (R8)(DX*1), Y5, Y5
+	VMOVDQU        Y5, (R8)(DX*1)
+	VPXOR          (R9)(DX*1), Y6, Y6
+	VMOVDQU        Y6, (R9)(DX*1)
+	VPXOR          (R10)(DX*1), Y7, Y7
+	VMOVDQU        Y7, (R10)(DX*1)
+	VPXOR          (R11)(DX*1), Y8, Y8
+	VMOVDQU        Y8, (R11)(DX*1)
+	VMOVDQU        32(CX), Y1
+	VMOVDQU        32(BX), Y2
+	VMOVDQU        32(SI), Y3
+	VMOVDQU        32(DI), Y4
+	VMOVDQU        32(R8), Y5
+	VMOVDQU        32(R9), Y6
+	VMOVDQU        32(R10), Y7
+	VMOVDQU        32(R11), Y8
+	VPXOR          Y7, Y8, Y8
+	VBROADCASTI128 192(SP), Y10
+	VBROADCASTI128 208(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y7, Y7
+	VPXOR          Y5, Y6, Y6
+	VBROADCASTI128 160(SP), Y10
+	VBROADCASTI128 176(SP), Y11
+	VPSRLQ         $0x04, Y6, Y12
+	VPAND          Y0, Y6, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y3, Y4, Y4
+	VBROADCASTI128 128(SP), Y10
+	VBROADCASTI128 144(SP), Y11
+	VPSRLQ         $0x04, Y4, Y12
+	VPAND          Y0, Y4, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y1, Y2, Y2
+	VBROADCASTI128 96(SP), Y10
+	VBROADCASTI128 112(SP), Y11
+	VPSRLQ         $0x04, Y2, Y12
+	VPAND          Y0, Y2, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y6, Y8, Y8
+	VBROADCASTI128 64(SP), Y10
+	VBROADCASTI128 80(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y6, Y6
+	VPXOR          Y5, Y7, Y7
+	VBROADCASTI128 64(SP), Y10
+	VBROADCASTI128 80(SP), Y11
+	VPSRLQ         $0x04, Y7, Y12
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y2, Y4, Y4
+	VBROADCASTI128 32(SP), Y10
+	VBROADCASTI128 48(SP), Y11
+	VPSRLQ         $0x04, Y4, Y12
+	VPAND          Y0, Y4, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y2, Y2
+	VPXOR          Y1, Y3, Y3
+	VBROADCASTI128 32(SP), Y10
+	VBROADCASTI128 48(SP), Y11
+	VPSRLQ         $0x04, Y3, Y12
+	VPAND          Y0, Y3, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y4, Y8, Y8
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y4, Y4
+	VPXOR          Y3, Y7, Y7
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y7, Y12
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y2, Y6, Y6
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y6, Y12
+	VPAND          Y0, Y6, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y2, Y2
+	VPXOR          Y1, Y5, Y5
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y5, Y12
+	VPAND          Y0, Y5, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          32(CX)(DX*1), Y1, Y1
+	VMOVDQU        Y1, 32(CX)(DX*1)
+	VPXOR          32(BX)(DX*1), Y2, Y2
+	VMOVDQU        Y2, 32(BX)(DX*1)
+	VPXOR          32(SI)(DX*1), Y3, Y3
+	VMOVDQU        Y3, 32(SI)(DX*1)
+	VPXOR          32(DI)(DX*1), Y4, Y4
+	VMOVDQU        Y4, 32(DI)(DX*1)
+	VPXOR          32(R8)(DX*1), Y5, Y5
+	VMOVDQU        Y5, 32(R8)(DX*1)
+	VPXOR          32(R9)(DX*1), Y6, Y6
+	VMOVDQU        Y6, 32(R9)(DX*1)
+	VPXOR          32(R10)(DX*1), Y7, Y7
+	VMOVDQU        Y7, 32(R10)(DX*1)
+	VPXOR          32(R11)(DX*1), Y8, Y8
+	VMOVDQU        Y8, 32(R11)(DX*1)
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, BX
+	ADDQ           $0x40, SI
+	ADDQ           $0x40, DI
+	ADDQ           $0x40, R8
+	ADDQ           $0x40, R9
+	ADDQ           $0x40, R10
+	ADDQ           $0x40, R11
+	SUBQ           $0x40, AX
+	JNZ            chIFFT8Acc_avx2_loop
+	VZEROUPPER
+	RET
+
+// func chFFT8Oop_avx2(buf []byte, dst []byte, dist int, tw uint64, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chFFT8Oop_avx2(SB), NOSPLIT, $288-72
+	MOVQ         tbl+64(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVQ         tw+56(FP), CX
+	MOVBQZX      CL, DX
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, SI
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, DI
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, R8
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, R9
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, (SP)
+	SHLQ         $0x05, BX
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 32(SP)
+	SHLQ         $0x05, SI
+	VMOVDQU      (AX)(SI*1), Y1
+	VMOVDQU      Y1, 64(SP)
+	SHLQ         $0x05, DI
+	VMOVDQU      (AX)(DI*1), Y1
+	VMOVDQU      Y1, 96(SP)
+	SHLQ         $0x05, R8
+	VMOVDQU      (AX)(R8*1), Y1
+	VMOVDQU      Y1, 128(SP)
+	SHLQ         $0x05, R9
+	VMOVDQU      (AX)(R9*1), Y1
+	VMOVDQU      Y1, 160(SP)
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 192(SP)
+	MOVQ         dist+48(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	MOVQ         dst_base+24(FP), DX
+	SUBQ         CX, DX
+	LEAQ         (CX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+	LEAQ         (SI)(AX*1), DI
+	LEAQ         (DI)(AX*1), R8
+	LEAQ         (R8)(AX*1), R9
+	LEAQ         (R9)(AX*1), R10
+	LEAQ         (R10)(AX*1), R11
+
+chFFT8Oop_avx2_loop:
+	VMOVDQU        (CX), Y1
+	VMOVDQU        (BX), Y2
+	VMOVDQU        (SI), Y3
+	VMOVDQU        (DI), Y4
+	VMOVDQU        (R8), Y5
+	VMOVDQU        (R9), Y6
+	VMOVDQU        (R10), Y7
+	VMOVDQU        (R11), Y8
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y5, Y12
+	VPAND          Y0, Y5, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y1, Y5, Y5
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y6, Y12
+	VPAND          Y0, Y6, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y2, Y2
+	VPXOR          Y2, Y6, Y6
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y7, Y12
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y3, Y7, Y7
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y4, Y4
+	VPXOR          Y4, Y8, Y8
+	VBROADCASTI128 32(SP), Y10
+	VBROADCASTI128 48(SP), Y11
+	VPSRLQ         $0x04, Y3, Y12
+	VPAND          Y0, Y3, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y1, Y3, Y3
+	VBROADCASTI128 32(SP), Y10
+	VBROADCASTI128 48(SP), Y11
+	VPSRLQ         $0x04, Y4, Y12
+	VPAND          Y0, Y4, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y2, Y2
+	VPXOR          Y2, Y4, Y4
+	VBROADCASTI128 64(SP), Y10
+	VBROADCASTI128 80(SP), Y11
+	VPSRLQ         $0x04, Y7, Y12
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y5, Y7, Y7
+	VBROADCASTI128 64(SP), Y10
+	VBROADCASTI128 80(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y6, Y6
+	VPXOR          Y6, Y8, Y8
+	VBROADCASTI128 96(SP), Y10
+	VBROADCASTI128 112(SP), Y11
+	VPSRLQ         $0x04, Y2, Y12
+	VPAND          Y0, Y2, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y1, Y2, Y2
+	VBROADCASTI128 128(SP), Y10
+	VBROADCASTI128 144(SP), Y11
+	VPSRLQ         $0x04, Y4, Y12
+	VPAND          Y0, Y4, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y3, Y4, Y4
+	VBROADCASTI128 160(SP), Y10
+	VBROADCASTI128 176(SP), Y11
+	VPSRLQ         $0x04, Y6, Y12
+	VPAND          Y0, Y6, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y5, Y6, Y6
+	VBROADCASTI128 192(SP), Y10
+	VBROADCASTI128 208(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y7, Y7
+	VPXOR          Y7, Y8, Y8
+	VMOVDQU        Y1, (CX)(DX*1)
+	VMOVDQU        Y2, (BX)(DX*1)
+	VMOVDQU        Y3, (SI)(DX*1)
+	VMOVDQU        Y4, (DI)(DX*1)
+	VMOVDQU        Y5, (R8)(DX*1)
+	VMOVDQU        Y6, (R9)(DX*1)
+	VMOVDQU        Y7, (R10)(DX*1)
+	VMOVDQU        Y8, (R11)(DX*1)
+	VMOVDQU        32(CX), Y1
+	VMOVDQU        32(BX), Y2
+	VMOVDQU        32(SI), Y3
+	VMOVDQU        32(DI), Y4
+	VMOVDQU        32(R8), Y5
+	VMOVDQU        32(R9), Y6
+	VMOVDQU        32(R10), Y7
+	VMOVDQU        32(R11), Y8
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y5, Y12
+	VPAND          Y0, Y5, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y1, Y5, Y5
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y6, Y12
+	VPAND          Y0, Y6, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y2, Y2
+	VPXOR          Y2, Y6, Y6
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y7, Y12
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y3, Y7, Y7
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y4, Y4
+	VPXOR          Y4, Y8, Y8
+	VBROADCASTI128 32(SP), Y10
+	VBROADCASTI128 48(SP), Y11
+	VPSRLQ         $0x04, Y3, Y12
+	VPAND          Y0, Y3, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y1, Y3, Y3
+	VBROADCASTI128 32(SP), Y10
+	VBROADCASTI128 48(SP), Y11
+	VPSRLQ         $0x04, Y4, Y12
+	VPAND          Y0, Y4, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y2, Y2
+	VPXOR          Y2, Y4, Y4
+	VBROADCASTI128 64(SP), Y10
+	VBROADCASTI128 80(SP), Y11
+	VPSRLQ         $0x04, Y7, Y12
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y5, Y7, Y7
+	VBROADCASTI128 64(SP), Y10
+	VBROADCASTI128 80(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y6, Y6
+	VPXOR          Y6, Y8, Y8
+	VBROADCASTI128 96(SP), Y10
+	VBROADCASTI128 112(SP), Y11
+	VPSRLQ         $0x04, Y2, Y12
+	VPAND          Y0, Y2, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y1, Y2, Y2
+	VBROADCASTI128 128(SP), Y10
+	VBROADCASTI128 144(SP), Y11
+	VPSRLQ         $0x04, Y4, Y12
+	VPAND          Y0, Y4, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y3, Y4, Y4
+	VBROADCASTI128 160(SP), Y10
+	VBROADCASTI128 176(SP), Y11
+	VPSRLQ         $0x04, Y6, Y12
+	VPAND          Y0, Y6, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y5, Y6, Y6
+	VBROADCASTI128 192(SP), Y10
+	VBROADCASTI128 208(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y7, Y7
+	VPXOR          Y7, Y8, Y8
+	VMOVDQU        Y1, 32(CX)(DX*1)
+	VMOVDQU        Y2, 32(BX)(DX*1)
+	VMOVDQU        Y3, 32(SI)(DX*1)
+	VMOVDQU        Y4, 32(DI)(DX*1)
+	VMOVDQU        Y5, 32(R8)(DX*1)
+	VMOVDQU        Y6, 32(R9)(DX*1)
+	VMOVDQU        Y7, 32(R10)(DX*1)
+	VMOVDQU        Y8, 32(R11)(DX*1)
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, BX
+	ADDQ           $0x40, SI
+	ADDQ           $0x40, DI
+	ADDQ           $0x40, R8
+	ADDQ           $0x40, R9
+	ADDQ           $0x40, R10
+	ADDQ           $0x40, R11
+	SUBQ           $0x40, AX
+	JNZ            chFFT8Oop_avx2_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT8In_avx2(dst []byte, src [][]byte, n int, tw uint64, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chIFFT8In_avx2(SB), NOSPLIT, $288-72
+	MOVQ         tbl+64(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVQ         tw+56(FP), CX
+	MOVBQZX      CL, DX
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, SI
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, DI
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, R8
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, R9
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, (SP)
+	SHLQ         $0x05, BX
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 32(SP)
+	SHLQ         $0x05, SI
+	VMOVDQU      (AX)(SI*1), Y1
+	VMOVDQU      Y1, 64(SP)
+	SHLQ         $0x05, DI
+	VMOVDQU      (AX)(DI*1), Y1
+	VMOVDQU      Y1, 96(SP)
+	SHLQ         $0x05, R8
+	VMOVDQU      (AX)(R8*1), Y1
+	VMOVDQU      Y1, 128(SP)
+	SHLQ         $0x05, R9
+	VMOVDQU      (AX)(R9*1), Y1
+	VMOVDQU      Y1, 160(SP)
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 192(SP)
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         (CX), DX
+	MOVQ         24(CX), BX
+	MOVQ         48(CX), SI
+	MOVQ         72(CX), DI
+	MOVQ         96(CX), R8
+	MOVQ         120(CX), R9
+	MOVQ         144(CX), R10
+	MOVQ         168(CX), CX
+	MOVQ         dst_base+0(FP), R11
+	MOVQ         AX, R12
+	LEAQ         (R11)(R12*2), R13
+	ADDQ         R12, R13
+	LEAQ         (R13)(R12*2), R14
+	ADDQ         R12, R14
+
+chIFFT8In_avx2_loop:
+	VMOVDQU        (DX), Y1
+	VMOVDQU        (BX), Y2
+	VMOVDQU        (SI), Y3
+	VMOVDQU        (DI), Y4
+	VMOVDQU        (R8), Y5
+	VMOVDQU        (R9), Y6
+	VMOVDQU        (R10), Y7
+	VMOVDQU        (CX), Y8
+	VPXOR          Y7, Y8, Y8
+	VBROADCASTI128 192(SP), Y10
+	VBROADCASTI128 208(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y7, Y7
+	VPXOR          Y5, Y6, Y6
+	VBROADCASTI128 160(SP), Y10
+	VBROADCASTI128 176(SP), Y11
+	VPSRLQ         $0x04, Y6, Y12
+	VPAND          Y0, Y6, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y3, Y4, Y4
+	VBROADCASTI128 128(SP), Y10
+	VBROADCASTI128 144(SP), Y11
+	VPSRLQ         $0x04, Y4, Y12
+	VPAND          Y0, Y4, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y1, Y2, Y2
+	VBROADCASTI128 96(SP), Y10
+	VBROADCASTI128 112(SP), Y11
+	VPSRLQ         $0x04, Y2, Y12
+	VPAND          Y0, Y2, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y6, Y8, Y8
+	VBROADCASTI128 64(SP), Y10
+	VBROADCASTI128 80(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y6, Y6
+	VPXOR          Y5, Y7, Y7
+	VBROADCASTI128 64(SP), Y10
+	VBROADCASTI128 80(SP), Y11
+	VPSRLQ         $0x04, Y7, Y12
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y2, Y4, Y4
+	VBROADCASTI128 32(SP), Y10
+	VBROADCASTI128 48(SP), Y11
+	VPSRLQ         $0x04, Y4, Y12
+	VPAND          Y0, Y4, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y2, Y2
+	VPXOR          Y1, Y3, Y3
+	VBROADCASTI128 32(SP), Y10
+	VBROADCASTI128 48(SP), Y11
+	VPSRLQ         $0x04, Y3, Y12
+	VPAND          Y0, Y3, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y4, Y8, Y8
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y4, Y4
+	VPXOR          Y3, Y7, Y7
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y7, Y12
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y2, Y6, Y6
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y6, Y12
+	VPAND          Y0, Y6, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y2, Y2
+	VPXOR          Y1, Y5, Y5
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y5, Y12
+	VPAND          Y0, Y5, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VMOVDQU        Y1, (R11)
+	VMOVDQU        Y2, (R11)(R12*1)
+	VMOVDQU        Y3, (R11)(R12*2)
+	VMOVDQU        Y4, (R13)
+	VMOVDQU        Y5, (R11)(R12*4)
+	VMOVDQU        Y6, (R13)(R12*2)
+	VMOVDQU        Y7, (R14)
+	VMOVDQU        Y8, (R14)(R12*1)
+	VMOVDQU        32(DX), Y1
+	VMOVDQU        32(BX), Y2
+	VMOVDQU        32(SI), Y3
+	VMOVDQU        32(DI), Y4
+	VMOVDQU        32(R8), Y5
+	VMOVDQU        32(R9), Y6
+	VMOVDQU        32(R10), Y7
+	VMOVDQU        32(CX), Y8
+	VPXOR          Y7, Y8, Y8
+	VBROADCASTI128 192(SP), Y10
+	VBROADCASTI128 208(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y7, Y7
+	VPXOR          Y5, Y6, Y6
+	VBROADCASTI128 160(SP), Y10
+	VBROADCASTI128 176(SP), Y11
+	VPSRLQ         $0x04, Y6, Y12
+	VPAND          Y0, Y6, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y3, Y4, Y4
+	VBROADCASTI128 128(SP), Y10
+	VBROADCASTI128 144(SP), Y11
+	VPSRLQ         $0x04, Y4, Y12
+	VPAND          Y0, Y4, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y1, Y2, Y2
+	VBROADCASTI128 96(SP), Y10
+	VBROADCASTI128 112(SP), Y11
+	VPSRLQ         $0x04, Y2, Y12
+	VPAND          Y0, Y2, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y6, Y8, Y8
+	VBROADCASTI128 64(SP), Y10
+	VBROADCASTI128 80(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y6, Y6
+	VPXOR          Y5, Y7, Y7
+	VBROADCASTI128 64(SP), Y10
+	VBROADCASTI128 80(SP), Y11
+	VPSRLQ         $0x04, Y7, Y12
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y2, Y4, Y4
+	VBROADCASTI128 32(SP), Y10
+	VBROADCASTI128 48(SP), Y11
+	VPSRLQ         $0x04, Y4, Y12
+	VPAND          Y0, Y4, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y2, Y2
+	VPXOR          Y1, Y3, Y3
+	VBROADCASTI128 32(SP), Y10
+	VBROADCASTI128 48(SP), Y11
+	VPSRLQ         $0x04, Y3, Y12
+	VPAND          Y0, Y3, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y4, Y8, Y8
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y4, Y4
+	VPXOR          Y3, Y7, Y7
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y7, Y12
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y2, Y6, Y6
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y6, Y12
+	VPAND          Y0, Y6, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y2, Y2
+	VPXOR          Y1, Y5, Y5
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y5, Y12
+	VPAND          Y0, Y5, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VMOVDQU        Y1, 32(R11)
+	VMOVDQU        Y2, 32(R11)(R12*1)
+	VMOVDQU        Y3, 32(R11)(R12*2)
+	VMOVDQU        Y4, 32(R13)
+	VMOVDQU        Y5, 32(R11)(R12*4)
+	VMOVDQU        Y6, 32(R13)(R12*2)
+	VMOVDQU        Y7, 32(R14)
+	VMOVDQU        Y8, 32(R14)(R12*1)
+	ADDQ           $0x40, DX
+	ADDQ           $0x40, BX
+	ADDQ           $0x40, SI
+	ADDQ           $0x40, DI
+	ADDQ           $0x40, R8
+	ADDQ           $0x40, R9
+	ADDQ           $0x40, R10
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, R11
+	ADDQ           $0x40, R13
+	ADDQ           $0x40, R14
+	SUBQ           $0x40, AX
+	JNZ            chIFFT8In_avx2_loop
+	VZEROUPPER
+	RET
+
+// func chFFT8Out_avx2(src []byte, dst [][]byte, n int, tw uint64, tbl *[256][32]uint8)
+// Requires: AVX, AVX2, SSE2
+TEXT ·chFFT8Out_avx2(SB), NOSPLIT, $288-72
+	MOVQ         tbl+64(FP), AX
+	MOVQ         $0x0000000f, CX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	MOVQ         tw+56(FP), CX
+	MOVBQZX      CL, DX
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, BX
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, SI
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, DI
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, R8
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, R9
+	SHRQ         $0x08, CX
+	MOVBQZX      CL, CX
+	SHLQ         $0x05, DX
+	VMOVDQU      (AX)(DX*1), Y1
+	VMOVDQU      Y1, (SP)
+	SHLQ         $0x05, BX
+	VMOVDQU      (AX)(BX*1), Y1
+	VMOVDQU      Y1, 32(SP)
+	SHLQ         $0x05, SI
+	VMOVDQU      (AX)(SI*1), Y1
+	VMOVDQU      Y1, 64(SP)
+	SHLQ         $0x05, DI
+	VMOVDQU      (AX)(DI*1), Y1
+	VMOVDQU      Y1, 96(SP)
+	SHLQ         $0x05, R8
+	VMOVDQU      (AX)(R8*1), Y1
+	VMOVDQU      Y1, 128(SP)
+	SHLQ         $0x05, R9
+	VMOVDQU      (AX)(R9*1), Y1
+	VMOVDQU      Y1, 160(SP)
+	SHLQ         $0x05, CX
+	VMOVDQU      (AX)(CX*1), Y1
+	VMOVDQU      Y1, 192(SP)
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+0(FP), CX
+	MOVQ         AX, DX
+	LEAQ         (CX)(DX*2), BX
+	ADDQ         DX, BX
+	LEAQ         (BX)(DX*2), SI
+	ADDQ         DX, SI
+	MOVQ         dst_base+24(FP), DI
+	MOVQ         (DI), R8
+	MOVQ         24(DI), R9
+	MOVQ         48(DI), R10
+	MOVQ         72(DI), R11
+	MOVQ         96(DI), R12
+	MOVQ         120(DI), R13
+	MOVQ         144(DI), R14
+	MOVQ         168(DI), DI
+
+chFFT8Out_avx2_loop:
+	VMOVDQU        (CX), Y1
+	VMOVDQU        (CX)(DX*1), Y2
+	VMOVDQU        (CX)(DX*2), Y3
+	VMOVDQU        (BX), Y4
+	VMOVDQU        (CX)(DX*4), Y5
+	VMOVDQU        (BX)(DX*2), Y6
+	VMOVDQU        (SI), Y7
+	VMOVDQU        (SI)(DX*1), Y8
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y5, Y12
+	VPAND          Y0, Y5, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y1, Y5, Y5
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y6, Y12
+	VPAND          Y0, Y6, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y2, Y2
+	VPXOR          Y2, Y6, Y6
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y7, Y12
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y3, Y7, Y7
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y4, Y4
+	VPXOR          Y4, Y8, Y8
+	VBROADCASTI128 32(SP), Y10
+	VBROADCASTI128 48(SP), Y11
+	VPSRLQ         $0x04, Y3, Y12
+	VPAND          Y0, Y3, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y1, Y3, Y3
+	VBROADCASTI128 32(SP), Y10
+	VBROADCASTI128 48(SP), Y11
+	VPSRLQ         $0x04, Y4, Y12
+	VPAND          Y0, Y4, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y2, Y2
+	VPXOR          Y2, Y4, Y4
+	VBROADCASTI128 64(SP), Y10
+	VBROADCASTI128 80(SP), Y11
+	VPSRLQ         $0x04, Y7, Y12
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y5, Y7, Y7
+	VBROADCASTI128 64(SP), Y10
+	VBROADCASTI128 80(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y6, Y6
+	VPXOR          Y6, Y8, Y8
+	VBROADCASTI128 96(SP), Y10
+	VBROADCASTI128 112(SP), Y11
+	VPSRLQ         $0x04, Y2, Y12
+	VPAND          Y0, Y2, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y1, Y2, Y2
+	VBROADCASTI128 128(SP), Y10
+	VBROADCASTI128 144(SP), Y11
+	VPSRLQ         $0x04, Y4, Y12
+	VPAND          Y0, Y4, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y3, Y4, Y4
+	VBROADCASTI128 160(SP), Y10
+	VBROADCASTI128 176(SP), Y11
+	VPSRLQ         $0x04, Y6, Y12
+	VPAND          Y0, Y6, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y5, Y6, Y6
+	VBROADCASTI128 192(SP), Y10
+	VBROADCASTI128 208(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y7, Y7
+	VPXOR          Y7, Y8, Y8
+	VMOVDQU        Y1, (R8)
+	VMOVDQU        Y2, (R9)
+	VMOVDQU        Y3, (R10)
+	VMOVDQU        Y4, (R11)
+	VMOVDQU        Y5, (R12)
+	VMOVDQU        Y6, (R13)
+	VMOVDQU        Y7, (R14)
+	VMOVDQU        Y8, (DI)
+	VMOVDQU        32(CX), Y1
+	VMOVDQU        32(CX)(DX*1), Y2
+	VMOVDQU        32(CX)(DX*2), Y3
+	VMOVDQU        32(BX), Y4
+	VMOVDQU        32(CX)(DX*4), Y5
+	VMOVDQU        32(BX)(DX*2), Y6
+	VMOVDQU        32(SI), Y7
+	VMOVDQU        32(SI)(DX*1), Y8
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y5, Y12
+	VPAND          Y0, Y5, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y1, Y5, Y5
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y6, Y12
+	VPAND          Y0, Y6, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y2, Y2
+	VPXOR          Y2, Y6, Y6
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y7, Y12
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y3, Y7, Y7
+	VBROADCASTI128 (SP), Y10
+	VBROADCASTI128 16(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y4, Y4
+	VPXOR          Y4, Y8, Y8
+	VBROADCASTI128 32(SP), Y10
+	VBROADCASTI128 48(SP), Y11
+	VPSRLQ         $0x04, Y3, Y12
+	VPAND          Y0, Y3, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y1, Y3, Y3
+	VBROADCASTI128 32(SP), Y10
+	VBROADCASTI128 48(SP), Y11
+	VPSRLQ         $0x04, Y4, Y12
+	VPAND          Y0, Y4, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y2, Y2
+	VPXOR          Y2, Y4, Y4
+	VBROADCASTI128 64(SP), Y10
+	VBROADCASTI128 80(SP), Y11
+	VPSRLQ         $0x04, Y7, Y12
+	VPAND          Y0, Y7, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y5, Y7, Y7
+	VBROADCASTI128 64(SP), Y10
+	VBROADCASTI128 80(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y6, Y6
+	VPXOR          Y6, Y8, Y8
+	VBROADCASTI128 96(SP), Y10
+	VBROADCASTI128 112(SP), Y11
+	VPSRLQ         $0x04, Y2, Y12
+	VPAND          Y0, Y2, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y1, Y1
+	VPXOR          Y1, Y2, Y2
+	VBROADCASTI128 128(SP), Y10
+	VBROADCASTI128 144(SP), Y11
+	VPSRLQ         $0x04, Y4, Y12
+	VPAND          Y0, Y4, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y3, Y3
+	VPXOR          Y3, Y4, Y4
+	VBROADCASTI128 160(SP), Y10
+	VBROADCASTI128 176(SP), Y11
+	VPSRLQ         $0x04, Y6, Y12
+	VPAND          Y0, Y6, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y5, Y5
+	VPXOR          Y5, Y6, Y6
+	VBROADCASTI128 192(SP), Y10
+	VBROADCASTI128 208(SP), Y11
+	VPSRLQ         $0x04, Y8, Y12
+	VPAND          Y0, Y8, Y9
+	VPAND          Y0, Y12, Y12
+	VPSHUFB        Y9, Y10, Y9
+	VPSHUFB        Y12, Y11, Y12
+	VPXOR          Y12, Y9, Y9
+	VPXOR          Y9, Y7, Y7
+	VPXOR          Y7, Y8, Y8
+	VMOVDQU        Y1, 32(R8)
+	VMOVDQU        Y2, 32(R9)
+	VMOVDQU        Y3, 32(R10)
+	VMOVDQU        Y4, 32(R11)
+	VMOVDQU        Y5, 32(R12)
+	VMOVDQU        Y6, 32(R13)
+	VMOVDQU        Y7, 32(R14)
+	VMOVDQU        Y8, 32(DI)
+	ADDQ           $0x40, CX
+	ADDQ           $0x40, BX
+	ADDQ           $0x40, SI
+	ADDQ           $0x40, R8
+	ADDQ           $0x40, R9
+	ADDQ           $0x40, R10
+	ADDQ           $0x40, R11
+	ADDQ           $0x40, R12
+	ADDQ           $0x40, R13
+	ADDQ           $0x40, R14
+	ADDQ           $0x40, DI
+	SUBQ           $0x40, AX
+	JNZ            chFFT8Out_avx2_loop
+	VZEROUPPER
+	RET
+
+// func chXorMul_gfni_g(dst []byte, src []byte, t uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chXorMul_gfni_g(SB), NOSPLIT, $288-64
+	// chXorMul_gfni_g sets dst = t·(dst ^ src)
+	MOVL         t+48(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 32(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 64(SP)
+	MOVQ         src_len+32(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         dst_base+0(FP), DX
+
+chXorMul_gfni_g_loop:
+	VMOVDQU    (CX), Y0
+	VMOVDQU    32(CX), Y1
+	VPXOR      (DX), Y0, Y0
+	VPXOR      32(DX), Y1, Y1
+	VPXOR      Y0, Y1, Y2
+	VGF2P8MULB (SP), Y0, Y0
+	VGF2P8MULB 32(SP), Y1, Y3
+	VPXOR      Y0, Y3, Y1
+	VGF2P8MULB 64(SP), Y2, Y3
+	VPXOR      Y0, Y3, Y0
+	VMOVDQU    Y1, (DX)
+	VMOVDQU    Y0, 32(DX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	SUBQ       $0x40, AX
+	JNZ        chXorMul_gfni_g_loop
+	VZEROUPPER
+	RET
+
+// func chMul_gfni_s(dst []byte, src []byte, t uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chMul_gfni_s(SB), NOSPLIT, $288-64
+	// chMul_gfni_s sets dst = t·src. dst and src may be the same.
+	MOVL         t+48(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVQ         src_len+32(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         dst_base+0(FP), DX
+
+chMul_gfni_s_loop:
+	VMOVDQU    (CX), Y0
+	VMOVDQU    32(CX), Y1
+	VGF2P8MULB (SP), Y0, Y0
+	VGF2P8MULB (SP), Y1, Y1
+	VMOVDQU    Y0, (DX)
+	VMOVDQU    Y1, 32(DX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	SUBQ       $0x40, AX
+	JNZ        chMul_gfni_s_loop
+	VZEROUPPER
+	RET
+
+// func chMulAdd_gfni_s(dst []byte, src []byte, t uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chMulAdd_gfni_s(SB), NOSPLIT, $288-64
+	// chMulAdd_gfni_s sets dst ^= t·src
+	MOVL         t+48(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVQ         src_len+32(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         dst_base+0(FP), DX
+
+chMulAdd_gfni_s_loop:
+	VMOVDQU    (CX), Y0
+	VMOVDQU    32(CX), Y1
+	VMOVDQU    (DX), Y2
+	VMOVDQU    32(DX), Y3
+	VGF2P8MULB (SP), Y0, Y0
+	VGF2P8MULB (SP), Y1, Y1
+	VPXOR      Y0, Y2, Y2
+	VPXOR      Y1, Y3, Y3
+	VMOVDQU    Y2, (DX)
+	VMOVDQU    Y3, 32(DX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	SUBQ       $0x40, AX
+	JNZ        chMulAdd_gfni_s_loop
+	VZEROUPPER
+	RET
+
+// func chFFT2_gfni_s(buf []byte, dist int, t uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chFFT2_gfni_s(SB), NOSPLIT, $288-48
+	MOVL         t+32(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+
+chFFT2_gfni_s_loop:
+	VMOVDQU    (CX), Y0
+	VMOVDQU    32(CX), Y1
+	VMOVDQU    (DX), Y2
+	VMOVDQU    32(DX), Y3
+	VGF2P8MULB (SP), Y2, Y4
+	VGF2P8MULB (SP), Y3, Y5
+	VPXOR      Y4, Y0, Y0
+	VPXOR      Y5, Y1, Y1
+	VPXOR      Y0, Y2, Y2
+	VPXOR      Y1, Y3, Y3
+	VMOVDQU    Y0, (CX)
+	VMOVDQU    Y1, 32(CX)
+	VMOVDQU    Y2, (DX)
+	VMOVDQU    Y3, 32(DX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	SUBQ       $0x40, AX
+	JNZ        chFFT2_gfni_s_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT2_gfni_s(buf []byte, dist int, t uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chIFFT2_gfni_s(SB), NOSPLIT, $288-48
+	MOVL         t+32(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+
+chIFFT2_gfni_s_loop:
+	VMOVDQU    (CX), Y0
+	VMOVDQU    32(CX), Y1
+	VMOVDQU    (DX), Y2
+	VMOVDQU    32(DX), Y3
+	VPXOR      Y0, Y2, Y2
+	VPXOR      Y1, Y3, Y3
+	VGF2P8MULB (SP), Y2, Y4
+	VGF2P8MULB (SP), Y3, Y5
+	VPXOR      Y4, Y0, Y0
+	VPXOR      Y5, Y1, Y1
+	VMOVDQU    Y0, (CX)
+	VMOVDQU    Y1, 32(CX)
+	VMOVDQU    Y2, (DX)
+	VMOVDQU    Y3, 32(DX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	SUBQ       $0x40, AX
+	JNZ        chIFFT2_gfni_s_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT2In_gfni_s(dst []byte, src [][]byte, n int, t uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chIFFT2In_gfni_s(SB), NOSPLIT, $288-72
+	MOVL         t+56(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         (CX), DX
+	MOVQ         24(CX), CX
+	MOVQ         dst_base+0(FP), BX
+	LEAQ         (BX)(AX*1), SI
+
+chIFFT2In_gfni_s_loop:
+	VMOVDQU    (DX), Y0
+	VMOVDQU    32(DX), Y1
+	VMOVDQU    (CX), Y2
+	VMOVDQU    32(CX), Y3
+	VPXOR      Y0, Y2, Y2
+	VPXOR      Y1, Y3, Y3
+	VGF2P8MULB (SP), Y2, Y4
+	VGF2P8MULB (SP), Y3, Y5
+	VPXOR      Y4, Y0, Y0
+	VPXOR      Y5, Y1, Y1
+	VMOVDQU    Y0, (BX)
+	VMOVDQU    Y1, 32(BX)
+	VMOVDQU    Y2, (SI)
+	VMOVDQU    Y3, 32(SI)
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chIFFT2In_gfni_s_loop
+	VZEROUPPER
+	RET
+
+// func chFFT2Out_gfni_s(src []byte, dst [][]byte, n int, t uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chFFT2Out_gfni_s(SB), NOSPLIT, $288-72
+	MOVL         t+56(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	MOVQ         dst_base+24(FP), BX
+	MOVQ         (BX), SI
+	MOVQ         24(BX), BX
+
+chFFT2Out_gfni_s_loop:
+	VMOVDQU    (CX), Y0
+	VMOVDQU    32(CX), Y1
+	VMOVDQU    (DX), Y2
+	VMOVDQU    32(DX), Y3
+	VGF2P8MULB (SP), Y2, Y4
+	VGF2P8MULB (SP), Y3, Y5
+	VPXOR      Y4, Y0, Y0
+	VPXOR      Y5, Y1, Y1
+	VPXOR      Y0, Y2, Y2
+	VPXOR      Y1, Y3, Y3
+	VMOVDQU    Y0, (SI)
+	VMOVDQU    Y1, 32(SI)
+	VMOVDQU    Y2, (BX)
+	VMOVDQU    Y3, 32(BX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, BX
+	SUBQ       $0x40, AX
+	JNZ        chFFT2Out_gfni_s_loop
+	VZEROUPPER
+	RET
+
+// func chMul_gfni_g(dst []byte, src []byte, t uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chMul_gfni_g(SB), NOSPLIT, $288-64
+	// chMul_gfni_g sets dst = t·src. dst and src may be the same.
+	MOVL         t+48(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 32(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 64(SP)
+	MOVQ         src_len+32(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         dst_base+0(FP), DX
+
+chMul_gfni_g_loop:
+	VMOVDQU    (CX), Y0
+	VMOVDQU    32(CX), Y1
+	VPXOR      Y0, Y1, Y2
+	VGF2P8MULB (SP), Y0, Y0
+	VGF2P8MULB 32(SP), Y1, Y3
+	VPXOR      Y0, Y3, Y1
+	VGF2P8MULB 64(SP), Y2, Y3
+	VPXOR      Y0, Y3, Y0
+	VMOVDQU    Y1, (DX)
+	VMOVDQU    Y0, 32(DX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	SUBQ       $0x40, AX
+	JNZ        chMul_gfni_g_loop
+	VZEROUPPER
+	RET
+
+// func chMulAdd_gfni_g(dst []byte, src []byte, t uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chMulAdd_gfni_g(SB), NOSPLIT, $288-64
+	// chMulAdd_gfni_g sets dst ^= t·src
+	MOVL         t+48(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 32(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 64(SP)
+	MOVQ         src_len+32(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         dst_base+0(FP), DX
+
+chMulAdd_gfni_g_loop:
+	VMOVDQU    (CX), Y0
+	VMOVDQU    32(CX), Y1
+	VMOVDQU    (DX), Y2
+	VMOVDQU    32(DX), Y3
+	VPXOR      Y0, Y1, Y4
+	VGF2P8MULB (SP), Y0, Y0
+	VGF2P8MULB 32(SP), Y1, Y1
+	VPXOR      Y0, Y2, Y2
+	VPXOR      Y1, Y2, Y2
+	VGF2P8MULB 64(SP), Y4, Y1
+	VPXOR      Y0, Y3, Y3
+	VPXOR      Y1, Y3, Y3
+	VMOVDQU    Y2, (DX)
+	VMOVDQU    Y3, 32(DX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	SUBQ       $0x40, AX
+	JNZ        chMulAdd_gfni_g_loop
+	VZEROUPPER
+	RET
+
+// func chFFT2_gfni_g(buf []byte, dist int, t uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chFFT2_gfni_g(SB), NOSPLIT, $288-48
+	MOVL         t+32(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 32(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 64(SP)
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+
+chFFT2_gfni_g_loop:
+	VMOVDQU    (CX), Y0
+	VMOVDQU    32(CX), Y1
+	VMOVDQU    (DX), Y2
+	VMOVDQU    32(DX), Y3
+	VPXOR      Y2, Y3, Y4
+	VGF2P8MULB (SP), Y2, Y5
+	VGF2P8MULB 32(SP), Y3, Y6
+	VPXOR      Y5, Y0, Y0
+	VPXOR      Y6, Y0, Y0
+	VGF2P8MULB 64(SP), Y4, Y6
+	VPXOR      Y5, Y1, Y1
+	VPXOR      Y6, Y1, Y1
+	VPXOR      Y0, Y2, Y2
+	VPXOR      Y1, Y3, Y3
+	VMOVDQU    Y0, (CX)
+	VMOVDQU    Y1, 32(CX)
+	VMOVDQU    Y2, (DX)
+	VMOVDQU    Y3, 32(DX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	SUBQ       $0x40, AX
+	JNZ        chFFT2_gfni_g_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT2_gfni_g(buf []byte, dist int, t uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chIFFT2_gfni_g(SB), NOSPLIT, $288-48
+	MOVL         t+32(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 32(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 64(SP)
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+
+chIFFT2_gfni_g_loop:
+	VMOVDQU    (CX), Y0
+	VMOVDQU    32(CX), Y1
+	VMOVDQU    (DX), Y2
+	VMOVDQU    32(DX), Y3
+	VPXOR      Y0, Y2, Y2
+	VPXOR      Y1, Y3, Y3
+	VPXOR      Y2, Y3, Y4
+	VGF2P8MULB (SP), Y2, Y5
+	VGF2P8MULB 32(SP), Y3, Y6
+	VPXOR      Y5, Y0, Y0
+	VPXOR      Y6, Y0, Y0
+	VGF2P8MULB 64(SP), Y4, Y6
+	VPXOR      Y5, Y1, Y1
+	VPXOR      Y6, Y1, Y1
+	VMOVDQU    Y0, (CX)
+	VMOVDQU    Y1, 32(CX)
+	VMOVDQU    Y2, (DX)
+	VMOVDQU    Y3, 32(DX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	SUBQ       $0x40, AX
+	JNZ        chIFFT2_gfni_g_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT2In_gfni_g(dst []byte, src [][]byte, n int, t uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chIFFT2In_gfni_g(SB), NOSPLIT, $288-72
+	MOVL         t+56(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 32(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 64(SP)
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         (CX), DX
+	MOVQ         24(CX), CX
+	MOVQ         dst_base+0(FP), BX
+	LEAQ         (BX)(AX*1), SI
+
+chIFFT2In_gfni_g_loop:
+	VMOVDQU    (DX), Y0
+	VMOVDQU    32(DX), Y1
+	VMOVDQU    (CX), Y2
+	VMOVDQU    32(CX), Y3
+	VPXOR      Y0, Y2, Y2
+	VPXOR      Y1, Y3, Y3
+	VPXOR      Y2, Y3, Y4
+	VGF2P8MULB (SP), Y2, Y5
+	VGF2P8MULB 32(SP), Y3, Y6
+	VPXOR      Y5, Y0, Y0
+	VPXOR      Y6, Y0, Y0
+	VGF2P8MULB 64(SP), Y4, Y6
+	VPXOR      Y5, Y1, Y1
+	VPXOR      Y6, Y1, Y1
+	VMOVDQU    Y0, (BX)
+	VMOVDQU    Y1, 32(BX)
+	VMOVDQU    Y2, (SI)
+	VMOVDQU    Y3, 32(SI)
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chIFFT2In_gfni_g_loop
+	VZEROUPPER
+	RET
+
+// func chFFT2Out_gfni_g(src []byte, dst [][]byte, n int, t uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chFFT2Out_gfni_g(SB), NOSPLIT, $288-72
+	MOVL         t+56(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 32(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 64(SP)
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	MOVQ         dst_base+24(FP), BX
+	MOVQ         (BX), SI
+	MOVQ         24(BX), BX
+
+chFFT2Out_gfni_g_loop:
+	VMOVDQU    (CX), Y0
+	VMOVDQU    32(CX), Y1
+	VMOVDQU    (DX), Y2
+	VMOVDQU    32(DX), Y3
+	VPXOR      Y2, Y3, Y4
+	VGF2P8MULB (SP), Y2, Y5
+	VGF2P8MULB 32(SP), Y3, Y6
+	VPXOR      Y5, Y0, Y0
+	VPXOR      Y6, Y0, Y0
+	VGF2P8MULB 64(SP), Y4, Y6
+	VPXOR      Y5, Y1, Y1
+	VPXOR      Y6, Y1, Y1
+	VPXOR      Y0, Y2, Y2
+	VPXOR      Y1, Y3, Y3
+	VMOVDQU    Y0, (SI)
+	VMOVDQU    Y1, 32(SI)
+	VMOVDQU    Y2, (BX)
+	VMOVDQU    Y3, 32(BX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, BX
+	SUBQ       $0x40, AX
+	JNZ        chFFT2Out_gfni_g_loop
+	VZEROUPPER
+	RET
+
+// func chFFT4_gfni_sss(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chFFT4_gfni_sss(SB), NOSPLIT, $288-56
+	MOVL         a+32(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVL         b+36(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 32(SP)
+	MOVL         c+40(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 64(SP)
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+
+chFFT4_gfni_sss_loop:
+	VMOVDQU    (CX), Y0
+	VMOVDQU    32(CX), Y1
+	VMOVDQU    (DX), Y2
+	VMOVDQU    32(DX), Y3
+	VMOVDQU    (BX), Y4
+	VMOVDQU    32(BX), Y5
+	VMOVDQU    (SI), Y6
+	VMOVDQU    32(SI), Y7
+	VGF2P8MULB (SP), Y4, Y8
+	VGF2P8MULB (SP), Y5, Y9
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y9, Y1, Y1
+	VPXOR      Y0, Y4, Y4
+	VPXOR      Y1, Y5, Y5
+	VGF2P8MULB (SP), Y6, Y8
+	VGF2P8MULB (SP), Y7, Y9
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y9, Y3, Y3
+	VPXOR      Y2, Y6, Y6
+	VPXOR      Y3, Y7, Y7
+	VGF2P8MULB 32(SP), Y2, Y8
+	VGF2P8MULB 32(SP), Y3, Y9
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y9, Y1, Y1
+	VPXOR      Y0, Y2, Y2
+	VPXOR      Y1, Y3, Y3
+	VGF2P8MULB 64(SP), Y6, Y8
+	VGF2P8MULB 64(SP), Y7, Y9
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y9, Y5, Y5
+	VPXOR      Y4, Y6, Y6
+	VPXOR      Y5, Y7, Y7
+	VMOVDQU    Y0, (CX)
+	VMOVDQU    Y1, 32(CX)
+	VMOVDQU    Y2, (DX)
+	VMOVDQU    Y3, 32(DX)
+	VMOVDQU    Y4, (BX)
+	VMOVDQU    Y5, 32(BX)
+	VMOVDQU    Y6, (SI)
+	VMOVDQU    Y7, 32(SI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chFFT4_gfni_sss_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4_gfni_sss(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chIFFT4_gfni_sss(SB), NOSPLIT, $288-56
+	MOVL         a+32(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVL         b+36(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 32(SP)
+	MOVL         c+40(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 64(SP)
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+
+chIFFT4_gfni_sss_loop:
+	VMOVDQU    (CX), Y0
+	VMOVDQU    32(CX), Y1
+	VMOVDQU    (DX), Y2
+	VMOVDQU    32(DX), Y3
+	VMOVDQU    (BX), Y4
+	VMOVDQU    32(BX), Y5
+	VMOVDQU    (SI), Y6
+	VMOVDQU    32(SI), Y7
+	VPXOR      Y4, Y6, Y6
+	VPXOR      Y5, Y7, Y7
+	VGF2P8MULB 64(SP), Y6, Y8
+	VGF2P8MULB 64(SP), Y7, Y9
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y9, Y5, Y5
+	VPXOR      Y0, Y2, Y2
+	VPXOR      Y1, Y3, Y3
+	VGF2P8MULB 32(SP), Y2, Y8
+	VGF2P8MULB 32(SP), Y3, Y9
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y9, Y1, Y1
+	VPXOR      Y2, Y6, Y6
+	VPXOR      Y3, Y7, Y7
+	VGF2P8MULB (SP), Y6, Y8
+	VGF2P8MULB (SP), Y7, Y9
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y9, Y3, Y3
+	VPXOR      Y0, Y4, Y4
+	VPXOR      Y1, Y5, Y5
+	VGF2P8MULB (SP), Y4, Y8
+	VGF2P8MULB (SP), Y5, Y9
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y9, Y1, Y1
+	VMOVDQU    Y0, (CX)
+	VMOVDQU    Y1, 32(CX)
+	VMOVDQU    Y2, (DX)
+	VMOVDQU    Y3, 32(DX)
+	VMOVDQU    Y4, (BX)
+	VMOVDQU    Y5, 32(BX)
+	VMOVDQU    Y6, (SI)
+	VMOVDQU    Y7, 32(SI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chIFFT4_gfni_sss_loop
+	VZEROUPPER
+	RET
+
+// func chFFT4_gfni_sgg(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chFFT4_gfni_sgg(SB), NOSPLIT, $288-56
+	MOVL         a+32(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVL         b+36(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 32(SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 64(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 96(SP)
+	MOVL         c+40(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 128(SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 160(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 192(SP)
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+
+chFFT4_gfni_sgg_loop:
+	VMOVDQU    (CX), Y0
+	VMOVDQU    32(CX), Y1
+	VMOVDQU    (DX), Y2
+	VMOVDQU    32(DX), Y3
+	VMOVDQU    (BX), Y4
+	VMOVDQU    32(BX), Y5
+	VMOVDQU    (SI), Y6
+	VMOVDQU    32(SI), Y7
+	VGF2P8MULB (SP), Y4, Y8
+	VGF2P8MULB (SP), Y5, Y9
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y9, Y1, Y1
+	VPXOR      Y0, Y4, Y4
+	VPXOR      Y1, Y5, Y5
+	VGF2P8MULB (SP), Y6, Y8
+	VGF2P8MULB (SP), Y7, Y9
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y9, Y3, Y3
+	VPXOR      Y2, Y6, Y6
+	VPXOR      Y3, Y7, Y7
+	VPXOR      Y2, Y3, Y8
+	VGF2P8MULB 32(SP), Y2, Y9
+	VGF2P8MULB 64(SP), Y3, Y10
+	VPXOR      Y9, Y0, Y0
+	VPXOR      Y10, Y0, Y0
+	VGF2P8MULB 96(SP), Y8, Y10
+	VPXOR      Y9, Y1, Y1
+	VPXOR      Y10, Y1, Y1
+	VPXOR      Y0, Y2, Y2
+	VPXOR      Y1, Y3, Y3
+	VPXOR      Y6, Y7, Y8
+	VGF2P8MULB 128(SP), Y6, Y9
+	VGF2P8MULB 160(SP), Y7, Y10
+	VPXOR      Y9, Y4, Y4
+	VPXOR      Y10, Y4, Y4
+	VGF2P8MULB 192(SP), Y8, Y10
+	VPXOR      Y9, Y5, Y5
+	VPXOR      Y10, Y5, Y5
+	VPXOR      Y4, Y6, Y6
+	VPXOR      Y5, Y7, Y7
+	VMOVDQU    Y0, (CX)
+	VMOVDQU    Y1, 32(CX)
+	VMOVDQU    Y2, (DX)
+	VMOVDQU    Y3, 32(DX)
+	VMOVDQU    Y4, (BX)
+	VMOVDQU    Y5, 32(BX)
+	VMOVDQU    Y6, (SI)
+	VMOVDQU    Y7, 32(SI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chFFT4_gfni_sgg_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4_gfni_sgg(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chIFFT4_gfni_sgg(SB), NOSPLIT, $288-56
+	MOVL         a+32(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVL         b+36(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 32(SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 64(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 96(SP)
+	MOVL         c+40(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 128(SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 160(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 192(SP)
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+
+chIFFT4_gfni_sgg_loop:
+	VMOVDQU    (CX), Y0
+	VMOVDQU    32(CX), Y1
+	VMOVDQU    (DX), Y2
+	VMOVDQU    32(DX), Y3
+	VMOVDQU    (BX), Y4
+	VMOVDQU    32(BX), Y5
+	VMOVDQU    (SI), Y6
+	VMOVDQU    32(SI), Y7
+	VPXOR      Y4, Y6, Y6
+	VPXOR      Y5, Y7, Y7
+	VPXOR      Y6, Y7, Y8
+	VGF2P8MULB 128(SP), Y6, Y9
+	VGF2P8MULB 160(SP), Y7, Y10
+	VPXOR      Y9, Y4, Y4
+	VPXOR      Y10, Y4, Y4
+	VGF2P8MULB 192(SP), Y8, Y10
+	VPXOR      Y9, Y5, Y5
+	VPXOR      Y10, Y5, Y5
+	VPXOR      Y0, Y2, Y2
+	VPXOR      Y1, Y3, Y3
+	VPXOR      Y2, Y3, Y8
+	VGF2P8MULB 32(SP), Y2, Y9
+	VGF2P8MULB 64(SP), Y3, Y10
+	VPXOR      Y9, Y0, Y0
+	VPXOR      Y10, Y0, Y0
+	VGF2P8MULB 96(SP), Y8, Y10
+	VPXOR      Y9, Y1, Y1
+	VPXOR      Y10, Y1, Y1
+	VPXOR      Y2, Y6, Y6
+	VPXOR      Y3, Y7, Y7
+	VGF2P8MULB (SP), Y6, Y8
+	VGF2P8MULB (SP), Y7, Y9
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y9, Y3, Y3
+	VPXOR      Y0, Y4, Y4
+	VPXOR      Y1, Y5, Y5
+	VGF2P8MULB (SP), Y4, Y8
+	VGF2P8MULB (SP), Y5, Y9
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y9, Y1, Y1
+	VMOVDQU    Y0, (CX)
+	VMOVDQU    Y1, 32(CX)
+	VMOVDQU    Y2, (DX)
+	VMOVDQU    Y3, 32(DX)
+	VMOVDQU    Y4, (BX)
+	VMOVDQU    Y5, 32(BX)
+	VMOVDQU    Y6, (SI)
+	VMOVDQU    Y7, 32(SI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chIFFT4_gfni_sgg_loop
+	VZEROUPPER
+	RET
+
+// func chFFT4_gfni_ggg(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chFFT4_gfni_ggg(SB), NOSPLIT, $288-56
+	MOVL         a+32(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 32(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 64(SP)
+	MOVL         b+36(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 96(SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 128(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 160(SP)
+	MOVL         c+40(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 192(SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 224(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 256(SP)
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+
+chFFT4_gfni_ggg_loop:
+	VMOVDQU    (CX), Y0
+	VMOVDQU    32(CX), Y1
+	VMOVDQU    (DX), Y2
+	VMOVDQU    32(DX), Y3
+	VMOVDQU    (BX), Y4
+	VMOVDQU    32(BX), Y5
+	VMOVDQU    (SI), Y6
+	VMOVDQU    32(SI), Y7
+	VPXOR      Y4, Y5, Y8
+	VGF2P8MULB (SP), Y4, Y9
+	VGF2P8MULB 32(SP), Y5, Y10
+	VPXOR      Y9, Y0, Y0
+	VPXOR      Y10, Y0, Y0
+	VGF2P8MULB 64(SP), Y8, Y10
+	VPXOR      Y9, Y1, Y1
+	VPXOR      Y10, Y1, Y1
+	VPXOR      Y0, Y4, Y4
+	VPXOR      Y1, Y5, Y5
+	VPXOR      Y6, Y7, Y8
+	VGF2P8MULB (SP), Y6, Y9
+	VGF2P8MULB 32(SP), Y7, Y10
+	VPXOR      Y9, Y2, Y2
+	VPXOR      Y10, Y2, Y2
+	VGF2P8MULB 64(SP), Y8, Y10
+	VPXOR      Y9, Y3, Y3
+	VPXOR      Y10, Y3, Y3
+	VPXOR      Y2, Y6, Y6
+	VPXOR      Y3, Y7, Y7
+	VPXOR      Y2, Y3, Y8
+	VGF2P8MULB 96(SP), Y2, Y9
+	VGF2P8MULB 128(SP), Y3, Y10
+	VPXOR      Y9, Y0, Y0
+	VPXOR      Y10, Y0, Y0
+	VGF2P8MULB 160(SP), Y8, Y10
+	VPXOR      Y9, Y1, Y1
+	VPXOR      Y10, Y1, Y1
+	VPXOR      Y0, Y2, Y2
+	VPXOR      Y1, Y3, Y3
+	VPXOR      Y6, Y7, Y8
+	VGF2P8MULB 192(SP), Y6, Y9
+	VGF2P8MULB 224(SP), Y7, Y10
+	VPXOR      Y9, Y4, Y4
+	VPXOR      Y10, Y4, Y4
+	VGF2P8MULB 256(SP), Y8, Y10
+	VPXOR      Y9, Y5, Y5
+	VPXOR      Y10, Y5, Y5
+	VPXOR      Y4, Y6, Y6
+	VPXOR      Y5, Y7, Y7
+	VMOVDQU    Y0, (CX)
+	VMOVDQU    Y1, 32(CX)
+	VMOVDQU    Y2, (DX)
+	VMOVDQU    Y3, 32(DX)
+	VMOVDQU    Y4, (BX)
+	VMOVDQU    Y5, 32(BX)
+	VMOVDQU    Y6, (SI)
+	VMOVDQU    Y7, 32(SI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chFFT4_gfni_ggg_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4_gfni_ggg(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chIFFT4_gfni_ggg(SB), NOSPLIT, $288-56
+	MOVL         a+32(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 32(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 64(SP)
+	MOVL         b+36(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 96(SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 128(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 160(SP)
+	MOVL         c+40(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 192(SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 224(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 256(SP)
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+
+chIFFT4_gfni_ggg_loop:
+	VMOVDQU    (CX), Y0
+	VMOVDQU    32(CX), Y1
+	VMOVDQU    (DX), Y2
+	VMOVDQU    32(DX), Y3
+	VMOVDQU    (BX), Y4
+	VMOVDQU    32(BX), Y5
+	VMOVDQU    (SI), Y6
+	VMOVDQU    32(SI), Y7
+	VPXOR      Y4, Y6, Y6
+	VPXOR      Y5, Y7, Y7
+	VPXOR      Y6, Y7, Y8
+	VGF2P8MULB 192(SP), Y6, Y9
+	VGF2P8MULB 224(SP), Y7, Y10
+	VPXOR      Y9, Y4, Y4
+	VPXOR      Y10, Y4, Y4
+	VGF2P8MULB 256(SP), Y8, Y10
+	VPXOR      Y9, Y5, Y5
+	VPXOR      Y10, Y5, Y5
+	VPXOR      Y0, Y2, Y2
+	VPXOR      Y1, Y3, Y3
+	VPXOR      Y2, Y3, Y8
+	VGF2P8MULB 96(SP), Y2, Y9
+	VGF2P8MULB 128(SP), Y3, Y10
+	VPXOR      Y9, Y0, Y0
+	VPXOR      Y10, Y0, Y0
+	VGF2P8MULB 160(SP), Y8, Y10
+	VPXOR      Y9, Y1, Y1
+	VPXOR      Y10, Y1, Y1
+	VPXOR      Y2, Y6, Y6
+	VPXOR      Y3, Y7, Y7
+	VPXOR      Y6, Y7, Y8
+	VGF2P8MULB (SP), Y6, Y9
+	VGF2P8MULB 32(SP), Y7, Y10
+	VPXOR      Y9, Y2, Y2
+	VPXOR      Y10, Y2, Y2
+	VGF2P8MULB 64(SP), Y8, Y10
+	VPXOR      Y9, Y3, Y3
+	VPXOR      Y10, Y3, Y3
+	VPXOR      Y0, Y4, Y4
+	VPXOR      Y1, Y5, Y5
+	VPXOR      Y4, Y5, Y8
+	VGF2P8MULB (SP), Y4, Y9
+	VGF2P8MULB 32(SP), Y5, Y10
+	VPXOR      Y9, Y0, Y0
+	VPXOR      Y10, Y0, Y0
+	VGF2P8MULB 64(SP), Y8, Y10
+	VPXOR      Y9, Y1, Y1
+	VPXOR      Y10, Y1, Y1
+	VMOVDQU    Y0, (CX)
+	VMOVDQU    Y1, 32(CX)
+	VMOVDQU    Y2, (DX)
+	VMOVDQU    Y3, 32(DX)
+	VMOVDQU    Y4, (BX)
+	VMOVDQU    Y5, 32(BX)
+	VMOVDQU    Y6, (SI)
+	VMOVDQU    Y7, 32(SI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chIFFT4_gfni_ggg_loop
+	VZEROUPPER
+	RET
+
+// func chFFT4_gfni_zzs(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chFFT4_gfni_zzs(SB), NOSPLIT, $288-56
+	MOVL         c+40(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+
+chFFT4_gfni_zzs_loop:
+	VMOVDQU    (CX), Y0
+	VMOVDQU    32(CX), Y1
+	VMOVDQU    (DX), Y2
+	VMOVDQU    32(DX), Y3
+	VMOVDQU    (BX), Y4
+	VMOVDQU    32(BX), Y5
+	VMOVDQU    (SI), Y6
+	VMOVDQU    32(SI), Y7
+	VPXOR      Y0, Y4, Y4
+	VPXOR      Y1, Y5, Y5
+	VPXOR      Y2, Y6, Y6
+	VPXOR      Y3, Y7, Y7
+	VPXOR      Y0, Y2, Y2
+	VPXOR      Y1, Y3, Y3
+	VGF2P8MULB (SP), Y6, Y8
+	VGF2P8MULB (SP), Y7, Y9
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y9, Y5, Y5
+	VPXOR      Y4, Y6, Y6
+	VPXOR      Y5, Y7, Y7
+	VMOVDQU    Y0, (CX)
+	VMOVDQU    Y1, 32(CX)
+	VMOVDQU    Y2, (DX)
+	VMOVDQU    Y3, 32(DX)
+	VMOVDQU    Y4, (BX)
+	VMOVDQU    Y5, 32(BX)
+	VMOVDQU    Y6, (SI)
+	VMOVDQU    Y7, 32(SI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chFFT4_gfni_zzs_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4_gfni_zzs(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chIFFT4_gfni_zzs(SB), NOSPLIT, $288-56
+	MOVL         c+40(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+
+chIFFT4_gfni_zzs_loop:
+	VMOVDQU    (CX), Y0
+	VMOVDQU    32(CX), Y1
+	VMOVDQU    (DX), Y2
+	VMOVDQU    32(DX), Y3
+	VMOVDQU    (BX), Y4
+	VMOVDQU    32(BX), Y5
+	VMOVDQU    (SI), Y6
+	VMOVDQU    32(SI), Y7
+	VPXOR      Y4, Y6, Y6
+	VPXOR      Y5, Y7, Y7
+	VGF2P8MULB (SP), Y6, Y8
+	VGF2P8MULB (SP), Y7, Y9
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y9, Y5, Y5
+	VPXOR      Y0, Y2, Y2
+	VPXOR      Y1, Y3, Y3
+	VPXOR      Y2, Y6, Y6
+	VPXOR      Y3, Y7, Y7
+	VPXOR      Y0, Y4, Y4
+	VPXOR      Y1, Y5, Y5
+	VMOVDQU    Y0, (CX)
+	VMOVDQU    Y1, 32(CX)
+	VMOVDQU    Y2, (DX)
+	VMOVDQU    Y3, 32(DX)
+	VMOVDQU    Y4, (BX)
+	VMOVDQU    Y5, 32(BX)
+	VMOVDQU    Y6, (SI)
+	VMOVDQU    Y7, 32(SI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chIFFT4_gfni_zzs_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4Acc_gfni_sss(buf []byte, acc []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chIFFT4Acc_gfni_sss(SB), NOSPLIT, $288-80
+	MOVL         a+56(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVL         b+60(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 32(SP)
+	MOVL         c+64(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 64(SP)
+	MOVQ         dist+48(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	MOVQ         acc_base+24(FP), DX
+	SUBQ         CX, DX
+	LEAQ         (CX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+	LEAQ         (SI)(AX*1), DI
+
+chIFFT4Acc_gfni_sss_loop:
+	VMOVDQU    (CX), Y0
+	VMOVDQU    32(CX), Y1
+	VMOVDQU    (BX), Y2
+	VMOVDQU    32(BX), Y3
+	VMOVDQU    (SI), Y4
+	VMOVDQU    32(SI), Y5
+	VMOVDQU    (DI), Y6
+	VMOVDQU    32(DI), Y7
+	VPXOR      Y4, Y6, Y6
+	VPXOR      Y5, Y7, Y7
+	VGF2P8MULB 64(SP), Y6, Y8
+	VGF2P8MULB 64(SP), Y7, Y9
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y9, Y5, Y5
+	VPXOR      Y0, Y2, Y2
+	VPXOR      Y1, Y3, Y3
+	VGF2P8MULB 32(SP), Y2, Y8
+	VGF2P8MULB 32(SP), Y3, Y9
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y9, Y1, Y1
+	VPXOR      Y2, Y6, Y6
+	VPXOR      Y3, Y7, Y7
+	VGF2P8MULB (SP), Y6, Y8
+	VGF2P8MULB (SP), Y7, Y9
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y9, Y3, Y3
+	VPXOR      Y0, Y4, Y4
+	VPXOR      Y1, Y5, Y5
+	VGF2P8MULB (SP), Y4, Y8
+	VGF2P8MULB (SP), Y5, Y9
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y9, Y1, Y1
+	VPXOR      (CX)(DX*1), Y0, Y0
+	VPXOR      32(CX)(DX*1), Y1, Y1
+	VMOVDQU    Y0, (CX)(DX*1)
+	VMOVDQU    Y1, 32(CX)(DX*1)
+	VPXOR      (BX)(DX*1), Y2, Y2
+	VPXOR      32(BX)(DX*1), Y3, Y3
+	VMOVDQU    Y2, (BX)(DX*1)
+	VMOVDQU    Y3, 32(BX)(DX*1)
+	VPXOR      (SI)(DX*1), Y4, Y4
+	VPXOR      32(SI)(DX*1), Y5, Y5
+	VMOVDQU    Y4, (SI)(DX*1)
+	VMOVDQU    Y5, 32(SI)(DX*1)
+	VPXOR      (DI)(DX*1), Y6, Y6
+	VPXOR      32(DI)(DX*1), Y7, Y7
+	VMOVDQU    Y6, (DI)(DX*1)
+	VMOVDQU    Y7, 32(DI)(DX*1)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, DI
+	SUBQ       $0x40, AX
+	JNZ        chIFFT4Acc_gfni_sss_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4In_gfni_sss(dst []byte, src [][]byte, n int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chIFFT4In_gfni_sss(SB), NOSPLIT, $288-80
+	MOVL         a+56(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVL         b+60(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 32(SP)
+	MOVL         c+64(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 64(SP)
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         (CX), DX
+	MOVQ         24(CX), BX
+	MOVQ         48(CX), SI
+	MOVQ         72(CX), CX
+	MOVQ         dst_base+0(FP), DI
+	LEAQ         (DI)(AX*1), R8
+	LEAQ         (R8)(AX*1), R9
+	LEAQ         (R9)(AX*1), R10
+
+chIFFT4In_gfni_sss_loop:
+	VMOVDQU    (DX), Y0
+	VMOVDQU    32(DX), Y1
+	VMOVDQU    (BX), Y2
+	VMOVDQU    32(BX), Y3
+	VMOVDQU    (SI), Y4
+	VMOVDQU    32(SI), Y5
+	VMOVDQU    (CX), Y6
+	VMOVDQU    32(CX), Y7
+	VPXOR      Y4, Y6, Y6
+	VPXOR      Y5, Y7, Y7
+	VGF2P8MULB 64(SP), Y6, Y8
+	VGF2P8MULB 64(SP), Y7, Y9
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y9, Y5, Y5
+	VPXOR      Y0, Y2, Y2
+	VPXOR      Y1, Y3, Y3
+	VGF2P8MULB 32(SP), Y2, Y8
+	VGF2P8MULB 32(SP), Y3, Y9
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y9, Y1, Y1
+	VPXOR      Y2, Y6, Y6
+	VPXOR      Y3, Y7, Y7
+	VGF2P8MULB (SP), Y6, Y8
+	VGF2P8MULB (SP), Y7, Y9
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y9, Y3, Y3
+	VPXOR      Y0, Y4, Y4
+	VPXOR      Y1, Y5, Y5
+	VGF2P8MULB (SP), Y4, Y8
+	VGF2P8MULB (SP), Y5, Y9
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y9, Y1, Y1
+	VMOVDQU    Y0, (DI)
+	VMOVDQU    Y1, 32(DI)
+	VMOVDQU    Y2, (R8)
+	VMOVDQU    Y3, 32(R8)
+	VMOVDQU    Y4, (R9)
+	VMOVDQU    Y5, 32(R9)
+	VMOVDQU    Y6, (R10)
+	VMOVDQU    Y7, 32(R10)
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	SUBQ       $0x40, AX
+	JNZ        chIFFT4In_gfni_sss_loop
+	VZEROUPPER
+	RET
+
+// func chFFT4Out_gfni_sss(src []byte, dst [][]byte, n int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chFFT4Out_gfni_sss(SB), NOSPLIT, $288-80
+	MOVL         a+56(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVL         b+60(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 32(SP)
+	MOVL         c+64(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 64(SP)
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+	MOVQ         dst_base+24(FP), DI
+	MOVQ         (DI), R8
+	MOVQ         24(DI), R9
+	MOVQ         48(DI), R10
+	MOVQ         72(DI), DI
+
+chFFT4Out_gfni_sss_loop:
+	VMOVDQU    (CX), Y0
+	VMOVDQU    32(CX), Y1
+	VMOVDQU    (DX), Y2
+	VMOVDQU    32(DX), Y3
+	VMOVDQU    (BX), Y4
+	VMOVDQU    32(BX), Y5
+	VMOVDQU    (SI), Y6
+	VMOVDQU    32(SI), Y7
+	VGF2P8MULB (SP), Y4, Y8
+	VGF2P8MULB (SP), Y5, Y9
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y9, Y1, Y1
+	VPXOR      Y0, Y4, Y4
+	VPXOR      Y1, Y5, Y5
+	VGF2P8MULB (SP), Y6, Y8
+	VGF2P8MULB (SP), Y7, Y9
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y9, Y3, Y3
+	VPXOR      Y2, Y6, Y6
+	VPXOR      Y3, Y7, Y7
+	VGF2P8MULB 32(SP), Y2, Y8
+	VGF2P8MULB 32(SP), Y3, Y9
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y9, Y1, Y1
+	VPXOR      Y0, Y2, Y2
+	VPXOR      Y1, Y3, Y3
+	VGF2P8MULB 64(SP), Y6, Y8
+	VGF2P8MULB 64(SP), Y7, Y9
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y9, Y5, Y5
+	VPXOR      Y4, Y6, Y6
+	VPXOR      Y5, Y7, Y7
+	VMOVDQU    Y0, (R8)
+	VMOVDQU    Y1, 32(R8)
+	VMOVDQU    Y2, (R9)
+	VMOVDQU    Y3, 32(R9)
+	VMOVDQU    Y4, (R10)
+	VMOVDQU    Y5, 32(R10)
+	VMOVDQU    Y6, (DI)
+	VMOVDQU    Y7, 32(DI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	ADDQ       $0x40, DI
+	SUBQ       $0x40, AX
+	JNZ        chFFT4Out_gfni_sss_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4Acc_gfni_ggg(buf []byte, acc []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chIFFT4Acc_gfni_ggg(SB), NOSPLIT, $288-80
+	MOVL         a+56(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 32(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 64(SP)
+	MOVL         b+60(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 96(SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 128(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 160(SP)
+	MOVL         c+64(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 192(SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 224(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 256(SP)
+	MOVQ         dist+48(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	MOVQ         acc_base+24(FP), DX
+	SUBQ         CX, DX
+	LEAQ         (CX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+	LEAQ         (SI)(AX*1), DI
+
+chIFFT4Acc_gfni_ggg_loop:
+	VMOVDQU    (CX), Y0
+	VMOVDQU    32(CX), Y1
+	VMOVDQU    (BX), Y2
+	VMOVDQU    32(BX), Y3
+	VMOVDQU    (SI), Y4
+	VMOVDQU    32(SI), Y5
+	VMOVDQU    (DI), Y6
+	VMOVDQU    32(DI), Y7
+	VPXOR      Y4, Y6, Y6
+	VPXOR      Y5, Y7, Y7
+	VPXOR      Y6, Y7, Y8
+	VGF2P8MULB 192(SP), Y6, Y9
+	VGF2P8MULB 224(SP), Y7, Y10
+	VPXOR      Y9, Y4, Y4
+	VPXOR      Y10, Y4, Y4
+	VGF2P8MULB 256(SP), Y8, Y10
+	VPXOR      Y9, Y5, Y5
+	VPXOR      Y10, Y5, Y5
+	VPXOR      Y0, Y2, Y2
+	VPXOR      Y1, Y3, Y3
+	VPXOR      Y2, Y3, Y8
+	VGF2P8MULB 96(SP), Y2, Y9
+	VGF2P8MULB 128(SP), Y3, Y10
+	VPXOR      Y9, Y0, Y0
+	VPXOR      Y10, Y0, Y0
+	VGF2P8MULB 160(SP), Y8, Y10
+	VPXOR      Y9, Y1, Y1
+	VPXOR      Y10, Y1, Y1
+	VPXOR      Y2, Y6, Y6
+	VPXOR      Y3, Y7, Y7
+	VPXOR      Y6, Y7, Y8
+	VGF2P8MULB (SP), Y6, Y9
+	VGF2P8MULB 32(SP), Y7, Y10
+	VPXOR      Y9, Y2, Y2
+	VPXOR      Y10, Y2, Y2
+	VGF2P8MULB 64(SP), Y8, Y10
+	VPXOR      Y9, Y3, Y3
+	VPXOR      Y10, Y3, Y3
+	VPXOR      Y0, Y4, Y4
+	VPXOR      Y1, Y5, Y5
+	VPXOR      Y4, Y5, Y8
+	VGF2P8MULB (SP), Y4, Y9
+	VGF2P8MULB 32(SP), Y5, Y10
+	VPXOR      Y9, Y0, Y0
+	VPXOR      Y10, Y0, Y0
+	VGF2P8MULB 64(SP), Y8, Y10
+	VPXOR      Y9, Y1, Y1
+	VPXOR      Y10, Y1, Y1
+	VPXOR      (CX)(DX*1), Y0, Y0
+	VPXOR      32(CX)(DX*1), Y1, Y1
+	VMOVDQU    Y0, (CX)(DX*1)
+	VMOVDQU    Y1, 32(CX)(DX*1)
+	VPXOR      (BX)(DX*1), Y2, Y2
+	VPXOR      32(BX)(DX*1), Y3, Y3
+	VMOVDQU    Y2, (BX)(DX*1)
+	VMOVDQU    Y3, 32(BX)(DX*1)
+	VPXOR      (SI)(DX*1), Y4, Y4
+	VPXOR      32(SI)(DX*1), Y5, Y5
+	VMOVDQU    Y4, (SI)(DX*1)
+	VMOVDQU    Y5, 32(SI)(DX*1)
+	VPXOR      (DI)(DX*1), Y6, Y6
+	VPXOR      32(DI)(DX*1), Y7, Y7
+	VMOVDQU    Y6, (DI)(DX*1)
+	VMOVDQU    Y7, 32(DI)(DX*1)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, DI
+	SUBQ       $0x40, AX
+	JNZ        chIFFT4Acc_gfni_ggg_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4In_gfni_ggg(dst []byte, src [][]byte, n int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chIFFT4In_gfni_ggg(SB), NOSPLIT, $288-80
+	MOVL         a+56(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 32(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 64(SP)
+	MOVL         b+60(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 96(SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 128(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 160(SP)
+	MOVL         c+64(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 192(SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 224(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 256(SP)
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         (CX), DX
+	MOVQ         24(CX), BX
+	MOVQ         48(CX), SI
+	MOVQ         72(CX), CX
+	MOVQ         dst_base+0(FP), DI
+	LEAQ         (DI)(AX*1), R8
+	LEAQ         (R8)(AX*1), R9
+	LEAQ         (R9)(AX*1), R10
+
+chIFFT4In_gfni_ggg_loop:
+	VMOVDQU    (DX), Y0
+	VMOVDQU    32(DX), Y1
+	VMOVDQU    (BX), Y2
+	VMOVDQU    32(BX), Y3
+	VMOVDQU    (SI), Y4
+	VMOVDQU    32(SI), Y5
+	VMOVDQU    (CX), Y6
+	VMOVDQU    32(CX), Y7
+	VPXOR      Y4, Y6, Y6
+	VPXOR      Y5, Y7, Y7
+	VPXOR      Y6, Y7, Y8
+	VGF2P8MULB 192(SP), Y6, Y9
+	VGF2P8MULB 224(SP), Y7, Y10
+	VPXOR      Y9, Y4, Y4
+	VPXOR      Y10, Y4, Y4
+	VGF2P8MULB 256(SP), Y8, Y10
+	VPXOR      Y9, Y5, Y5
+	VPXOR      Y10, Y5, Y5
+	VPXOR      Y0, Y2, Y2
+	VPXOR      Y1, Y3, Y3
+	VPXOR      Y2, Y3, Y8
+	VGF2P8MULB 96(SP), Y2, Y9
+	VGF2P8MULB 128(SP), Y3, Y10
+	VPXOR      Y9, Y0, Y0
+	VPXOR      Y10, Y0, Y0
+	VGF2P8MULB 160(SP), Y8, Y10
+	VPXOR      Y9, Y1, Y1
+	VPXOR      Y10, Y1, Y1
+	VPXOR      Y2, Y6, Y6
+	VPXOR      Y3, Y7, Y7
+	VPXOR      Y6, Y7, Y8
+	VGF2P8MULB (SP), Y6, Y9
+	VGF2P8MULB 32(SP), Y7, Y10
+	VPXOR      Y9, Y2, Y2
+	VPXOR      Y10, Y2, Y2
+	VGF2P8MULB 64(SP), Y8, Y10
+	VPXOR      Y9, Y3, Y3
+	VPXOR      Y10, Y3, Y3
+	VPXOR      Y0, Y4, Y4
+	VPXOR      Y1, Y5, Y5
+	VPXOR      Y4, Y5, Y8
+	VGF2P8MULB (SP), Y4, Y9
+	VGF2P8MULB 32(SP), Y5, Y10
+	VPXOR      Y9, Y0, Y0
+	VPXOR      Y10, Y0, Y0
+	VGF2P8MULB 64(SP), Y8, Y10
+	VPXOR      Y9, Y1, Y1
+	VPXOR      Y10, Y1, Y1
+	VMOVDQU    Y0, (DI)
+	VMOVDQU    Y1, 32(DI)
+	VMOVDQU    Y2, (R8)
+	VMOVDQU    Y3, 32(R8)
+	VMOVDQU    Y4, (R9)
+	VMOVDQU    Y5, 32(R9)
+	VMOVDQU    Y6, (R10)
+	VMOVDQU    Y7, 32(R10)
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	SUBQ       $0x40, AX
+	JNZ        chIFFT4In_gfni_ggg_loop
+	VZEROUPPER
+	RET
+
+// func chFFT4Out_gfni_ggg(src []byte, dst [][]byte, n int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chFFT4Out_gfni_ggg(SB), NOSPLIT, $288-80
+	MOVL         a+56(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 32(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 64(SP)
+	MOVL         b+60(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 96(SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 128(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 160(SP)
+	MOVL         c+64(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 192(SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 224(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 256(SP)
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+	MOVQ         dst_base+24(FP), DI
+	MOVQ         (DI), R8
+	MOVQ         24(DI), R9
+	MOVQ         48(DI), R10
+	MOVQ         72(DI), DI
+
+chFFT4Out_gfni_ggg_loop:
+	VMOVDQU    (CX), Y0
+	VMOVDQU    32(CX), Y1
+	VMOVDQU    (DX), Y2
+	VMOVDQU    32(DX), Y3
+	VMOVDQU    (BX), Y4
+	VMOVDQU    32(BX), Y5
+	VMOVDQU    (SI), Y6
+	VMOVDQU    32(SI), Y7
+	VPXOR      Y4, Y5, Y8
+	VGF2P8MULB (SP), Y4, Y9
+	VGF2P8MULB 32(SP), Y5, Y10
+	VPXOR      Y9, Y0, Y0
+	VPXOR      Y10, Y0, Y0
+	VGF2P8MULB 64(SP), Y8, Y10
+	VPXOR      Y9, Y1, Y1
+	VPXOR      Y10, Y1, Y1
+	VPXOR      Y0, Y4, Y4
+	VPXOR      Y1, Y5, Y5
+	VPXOR      Y6, Y7, Y8
+	VGF2P8MULB (SP), Y6, Y9
+	VGF2P8MULB 32(SP), Y7, Y10
+	VPXOR      Y9, Y2, Y2
+	VPXOR      Y10, Y2, Y2
+	VGF2P8MULB 64(SP), Y8, Y10
+	VPXOR      Y9, Y3, Y3
+	VPXOR      Y10, Y3, Y3
+	VPXOR      Y2, Y6, Y6
+	VPXOR      Y3, Y7, Y7
+	VPXOR      Y2, Y3, Y8
+	VGF2P8MULB 96(SP), Y2, Y9
+	VGF2P8MULB 128(SP), Y3, Y10
+	VPXOR      Y9, Y0, Y0
+	VPXOR      Y10, Y0, Y0
+	VGF2P8MULB 160(SP), Y8, Y10
+	VPXOR      Y9, Y1, Y1
+	VPXOR      Y10, Y1, Y1
+	VPXOR      Y0, Y2, Y2
+	VPXOR      Y1, Y3, Y3
+	VPXOR      Y6, Y7, Y8
+	VGF2P8MULB 192(SP), Y6, Y9
+	VGF2P8MULB 224(SP), Y7, Y10
+	VPXOR      Y9, Y4, Y4
+	VPXOR      Y10, Y4, Y4
+	VGF2P8MULB 256(SP), Y8, Y10
+	VPXOR      Y9, Y5, Y5
+	VPXOR      Y10, Y5, Y5
+	VPXOR      Y4, Y6, Y6
+	VPXOR      Y5, Y7, Y7
+	VMOVDQU    Y0, (R8)
+	VMOVDQU    Y1, 32(R8)
+	VMOVDQU    Y2, (R9)
+	VMOVDQU    Y3, 32(R9)
+	VMOVDQU    Y4, (R10)
+	VMOVDQU    Y5, 32(R10)
+	VMOVDQU    Y6, (DI)
+	VMOVDQU    Y7, 32(DI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	ADDQ       $0x40, DI
+	SUBQ       $0x40, AX
+	JNZ        chFFT4Out_gfni_ggg_loop
+	VZEROUPPER
+	RET
+
+// func chFFT8_gfni(buf []byte, dist int, tw uint64, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chFFT8_gfni(SB), NOSPLIT, $288-48
+	MOVQ         tw+32(FP), AX
+	MOVBQZX      AL, CX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, BX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, SI
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, DI
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, R8
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 32(SP)
+	MOVQ         BX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 64(SP)
+	MOVQ         SI, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 96(SP)
+	MOVQ         DI, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 128(SP)
+	MOVQ         R8, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 160(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 192(SP)
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+	LEAQ         (SI)(AX*1), DI
+	LEAQ         (DI)(AX*1), R8
+	LEAQ         (R8)(AX*1), R9
+	LEAQ         (R9)(AX*1), R10
+
+chFFT8_gfni_loop:
+	VMOVDQU    (CX), Y0
+	VMOVDQU    (DX), Y1
+	VMOVDQU    (BX), Y2
+	VMOVDQU    (SI), Y3
+	VMOVDQU    (DI), Y4
+	VMOVDQU    (R8), Y5
+	VMOVDQU    (R9), Y6
+	VMOVDQU    (R10), Y7
+	VGF2P8MULB (SP), Y4, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y0, Y4, Y4
+	VGF2P8MULB (SP), Y5, Y8
+	VPXOR      Y8, Y1, Y1
+	VPXOR      Y1, Y5, Y5
+	VGF2P8MULB (SP), Y6, Y8
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y2, Y6, Y6
+	VGF2P8MULB (SP), Y7, Y8
+	VPXOR      Y8, Y3, Y3
+	VPXOR      Y3, Y7, Y7
+	VGF2P8MULB 32(SP), Y2, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y0, Y2, Y2
+	VGF2P8MULB 32(SP), Y3, Y8
+	VPXOR      Y8, Y1, Y1
+	VPXOR      Y1, Y3, Y3
+	VGF2P8MULB 64(SP), Y6, Y8
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y4, Y6, Y6
+	VGF2P8MULB 64(SP), Y7, Y8
+	VPXOR      Y8, Y5, Y5
+	VPXOR      Y5, Y7, Y7
+	VGF2P8MULB 96(SP), Y1, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y0, Y1, Y1
+	VGF2P8MULB 128(SP), Y3, Y8
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y2, Y3, Y3
+	VGF2P8MULB 160(SP), Y5, Y8
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y4, Y5, Y5
+	VGF2P8MULB 192(SP), Y7, Y8
+	VPXOR      Y8, Y6, Y6
+	VPXOR      Y6, Y7, Y7
+	VMOVDQU    Y0, (CX)
+	VMOVDQU    Y1, (DX)
+	VMOVDQU    Y2, (BX)
+	VMOVDQU    Y3, (SI)
+	VMOVDQU    Y4, (DI)
+	VMOVDQU    Y5, (R8)
+	VMOVDQU    Y6, (R9)
+	VMOVDQU    Y7, (R10)
+	VMOVDQU    32(CX), Y0
+	VMOVDQU    32(DX), Y1
+	VMOVDQU    32(BX), Y2
+	VMOVDQU    32(SI), Y3
+	VMOVDQU    32(DI), Y4
+	VMOVDQU    32(R8), Y5
+	VMOVDQU    32(R9), Y6
+	VMOVDQU    32(R10), Y7
+	VGF2P8MULB (SP), Y4, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y0, Y4, Y4
+	VGF2P8MULB (SP), Y5, Y8
+	VPXOR      Y8, Y1, Y1
+	VPXOR      Y1, Y5, Y5
+	VGF2P8MULB (SP), Y6, Y8
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y2, Y6, Y6
+	VGF2P8MULB (SP), Y7, Y8
+	VPXOR      Y8, Y3, Y3
+	VPXOR      Y3, Y7, Y7
+	VGF2P8MULB 32(SP), Y2, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y0, Y2, Y2
+	VGF2P8MULB 32(SP), Y3, Y8
+	VPXOR      Y8, Y1, Y1
+	VPXOR      Y1, Y3, Y3
+	VGF2P8MULB 64(SP), Y6, Y8
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y4, Y6, Y6
+	VGF2P8MULB 64(SP), Y7, Y8
+	VPXOR      Y8, Y5, Y5
+	VPXOR      Y5, Y7, Y7
+	VGF2P8MULB 96(SP), Y1, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y0, Y1, Y1
+	VGF2P8MULB 128(SP), Y3, Y8
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y2, Y3, Y3
+	VGF2P8MULB 160(SP), Y5, Y8
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y4, Y5, Y5
+	VGF2P8MULB 192(SP), Y7, Y8
+	VPXOR      Y8, Y6, Y6
+	VPXOR      Y6, Y7, Y7
+	VMOVDQU    Y0, 32(CX)
+	VMOVDQU    Y1, 32(DX)
+	VMOVDQU    Y2, 32(BX)
+	VMOVDQU    Y3, 32(SI)
+	VMOVDQU    Y4, 32(DI)
+	VMOVDQU    Y5, 32(R8)
+	VMOVDQU    Y6, 32(R9)
+	VMOVDQU    Y7, 32(R10)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, DI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	SUBQ       $0x40, AX
+	JNZ        chFFT8_gfni_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT8_gfni(buf []byte, dist int, tw uint64, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chIFFT8_gfni(SB), NOSPLIT, $288-48
+	MOVQ         tw+32(FP), AX
+	MOVBQZX      AL, CX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, BX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, SI
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, DI
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, R8
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 32(SP)
+	MOVQ         BX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 64(SP)
+	MOVQ         SI, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 96(SP)
+	MOVQ         DI, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 128(SP)
+	MOVQ         R8, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 160(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 192(SP)
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+	LEAQ         (SI)(AX*1), DI
+	LEAQ         (DI)(AX*1), R8
+	LEAQ         (R8)(AX*1), R9
+	LEAQ         (R9)(AX*1), R10
+
+chIFFT8_gfni_loop:
+	VMOVDQU    (CX), Y0
+	VMOVDQU    (DX), Y1
+	VMOVDQU    (BX), Y2
+	VMOVDQU    (SI), Y3
+	VMOVDQU    (DI), Y4
+	VMOVDQU    (R8), Y5
+	VMOVDQU    (R9), Y6
+	VMOVDQU    (R10), Y7
+	VPXOR      Y6, Y7, Y7
+	VGF2P8MULB 192(SP), Y7, Y8
+	VPXOR      Y8, Y6, Y6
+	VPXOR      Y4, Y5, Y5
+	VGF2P8MULB 160(SP), Y5, Y8
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y2, Y3, Y3
+	VGF2P8MULB 128(SP), Y3, Y8
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y0, Y1, Y1
+	VGF2P8MULB 96(SP), Y1, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y5, Y7, Y7
+	VGF2P8MULB 64(SP), Y7, Y8
+	VPXOR      Y8, Y5, Y5
+	VPXOR      Y4, Y6, Y6
+	VGF2P8MULB 64(SP), Y6, Y8
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y1, Y3, Y3
+	VGF2P8MULB 32(SP), Y3, Y8
+	VPXOR      Y8, Y1, Y1
+	VPXOR      Y0, Y2, Y2
+	VGF2P8MULB 32(SP), Y2, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y3, Y7, Y7
+	VGF2P8MULB (SP), Y7, Y8
+	VPXOR      Y8, Y3, Y3
+	VPXOR      Y2, Y6, Y6
+	VGF2P8MULB (SP), Y6, Y8
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y1, Y5, Y5
+	VGF2P8MULB (SP), Y5, Y8
+	VPXOR      Y8, Y1, Y1
+	VPXOR      Y0, Y4, Y4
+	VGF2P8MULB (SP), Y4, Y8
+	VPXOR      Y8, Y0, Y0
+	VMOVDQU    Y0, (CX)
+	VMOVDQU    Y1, (DX)
+	VMOVDQU    Y2, (BX)
+	VMOVDQU    Y3, (SI)
+	VMOVDQU    Y4, (DI)
+	VMOVDQU    Y5, (R8)
+	VMOVDQU    Y6, (R9)
+	VMOVDQU    Y7, (R10)
+	VMOVDQU    32(CX), Y0
+	VMOVDQU    32(DX), Y1
+	VMOVDQU    32(BX), Y2
+	VMOVDQU    32(SI), Y3
+	VMOVDQU    32(DI), Y4
+	VMOVDQU    32(R8), Y5
+	VMOVDQU    32(R9), Y6
+	VMOVDQU    32(R10), Y7
+	VPXOR      Y6, Y7, Y7
+	VGF2P8MULB 192(SP), Y7, Y8
+	VPXOR      Y8, Y6, Y6
+	VPXOR      Y4, Y5, Y5
+	VGF2P8MULB 160(SP), Y5, Y8
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y2, Y3, Y3
+	VGF2P8MULB 128(SP), Y3, Y8
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y0, Y1, Y1
+	VGF2P8MULB 96(SP), Y1, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y5, Y7, Y7
+	VGF2P8MULB 64(SP), Y7, Y8
+	VPXOR      Y8, Y5, Y5
+	VPXOR      Y4, Y6, Y6
+	VGF2P8MULB 64(SP), Y6, Y8
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y1, Y3, Y3
+	VGF2P8MULB 32(SP), Y3, Y8
+	VPXOR      Y8, Y1, Y1
+	VPXOR      Y0, Y2, Y2
+	VGF2P8MULB 32(SP), Y2, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y3, Y7, Y7
+	VGF2P8MULB (SP), Y7, Y8
+	VPXOR      Y8, Y3, Y3
+	VPXOR      Y2, Y6, Y6
+	VGF2P8MULB (SP), Y6, Y8
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y1, Y5, Y5
+	VGF2P8MULB (SP), Y5, Y8
+	VPXOR      Y8, Y1, Y1
+	VPXOR      Y0, Y4, Y4
+	VGF2P8MULB (SP), Y4, Y8
+	VPXOR      Y8, Y0, Y0
+	VMOVDQU    Y0, 32(CX)
+	VMOVDQU    Y1, 32(DX)
+	VMOVDQU    Y2, 32(BX)
+	VMOVDQU    Y3, 32(SI)
+	VMOVDQU    Y4, 32(DI)
+	VMOVDQU    Y5, 32(R8)
+	VMOVDQU    Y6, 32(R9)
+	VMOVDQU    Y7, 32(R10)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, DI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	SUBQ       $0x40, AX
+	JNZ        chIFFT8_gfni_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT8Acc_gfni(buf []byte, acc []byte, dist int, tw uint64, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chIFFT8Acc_gfni(SB), NOSPLIT, $288-72
+	MOVQ         tw+56(FP), AX
+	MOVBQZX      AL, CX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, BX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, SI
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, DI
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, R8
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 32(SP)
+	MOVQ         BX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 64(SP)
+	MOVQ         SI, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 96(SP)
+	MOVQ         DI, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 128(SP)
+	MOVQ         R8, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 160(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 192(SP)
+	MOVQ         dist+48(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	MOVQ         acc_base+24(FP), DX
+	SUBQ         CX, DX
+	LEAQ         (CX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+	LEAQ         (SI)(AX*1), DI
+	LEAQ         (DI)(AX*1), R8
+	LEAQ         (R8)(AX*1), R9
+	LEAQ         (R9)(AX*1), R10
+	LEAQ         (R10)(AX*1), R11
+
+chIFFT8Acc_gfni_loop:
+	VMOVDQU    (CX), Y0
+	VMOVDQU    (BX), Y1
+	VMOVDQU    (SI), Y2
+	VMOVDQU    (DI), Y3
+	VMOVDQU    (R8), Y4
+	VMOVDQU    (R9), Y5
+	VMOVDQU    (R10), Y6
+	VMOVDQU    (R11), Y7
+	VPXOR      Y6, Y7, Y7
+	VGF2P8MULB 192(SP), Y7, Y8
+	VPXOR      Y8, Y6, Y6
+	VPXOR      Y4, Y5, Y5
+	VGF2P8MULB 160(SP), Y5, Y8
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y2, Y3, Y3
+	VGF2P8MULB 128(SP), Y3, Y8
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y0, Y1, Y1
+	VGF2P8MULB 96(SP), Y1, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y5, Y7, Y7
+	VGF2P8MULB 64(SP), Y7, Y8
+	VPXOR      Y8, Y5, Y5
+	VPXOR      Y4, Y6, Y6
+	VGF2P8MULB 64(SP), Y6, Y8
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y1, Y3, Y3
+	VGF2P8MULB 32(SP), Y3, Y8
+	VPXOR      Y8, Y1, Y1
+	VPXOR      Y0, Y2, Y2
+	VGF2P8MULB 32(SP), Y2, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y3, Y7, Y7
+	VGF2P8MULB (SP), Y7, Y8
+	VPXOR      Y8, Y3, Y3
+	VPXOR      Y2, Y6, Y6
+	VGF2P8MULB (SP), Y6, Y8
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y1, Y5, Y5
+	VGF2P8MULB (SP), Y5, Y8
+	VPXOR      Y8, Y1, Y1
+	VPXOR      Y0, Y4, Y4
+	VGF2P8MULB (SP), Y4, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      (CX)(DX*1), Y0, Y0
+	VMOVDQU    Y0, (CX)(DX*1)
+	VPXOR      (BX)(DX*1), Y1, Y1
+	VMOVDQU    Y1, (BX)(DX*1)
+	VPXOR      (SI)(DX*1), Y2, Y2
+	VMOVDQU    Y2, (SI)(DX*1)
+	VPXOR      (DI)(DX*1), Y3, Y3
+	VMOVDQU    Y3, (DI)(DX*1)
+	VPXOR      (R8)(DX*1), Y4, Y4
+	VMOVDQU    Y4, (R8)(DX*1)
+	VPXOR      (R9)(DX*1), Y5, Y5
+	VMOVDQU    Y5, (R9)(DX*1)
+	VPXOR      (R10)(DX*1), Y6, Y6
+	VMOVDQU    Y6, (R10)(DX*1)
+	VPXOR      (R11)(DX*1), Y7, Y7
+	VMOVDQU    Y7, (R11)(DX*1)
+	VMOVDQU    32(CX), Y0
+	VMOVDQU    32(BX), Y1
+	VMOVDQU    32(SI), Y2
+	VMOVDQU    32(DI), Y3
+	VMOVDQU    32(R8), Y4
+	VMOVDQU    32(R9), Y5
+	VMOVDQU    32(R10), Y6
+	VMOVDQU    32(R11), Y7
+	VPXOR      Y6, Y7, Y7
+	VGF2P8MULB 192(SP), Y7, Y8
+	VPXOR      Y8, Y6, Y6
+	VPXOR      Y4, Y5, Y5
+	VGF2P8MULB 160(SP), Y5, Y8
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y2, Y3, Y3
+	VGF2P8MULB 128(SP), Y3, Y8
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y0, Y1, Y1
+	VGF2P8MULB 96(SP), Y1, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y5, Y7, Y7
+	VGF2P8MULB 64(SP), Y7, Y8
+	VPXOR      Y8, Y5, Y5
+	VPXOR      Y4, Y6, Y6
+	VGF2P8MULB 64(SP), Y6, Y8
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y1, Y3, Y3
+	VGF2P8MULB 32(SP), Y3, Y8
+	VPXOR      Y8, Y1, Y1
+	VPXOR      Y0, Y2, Y2
+	VGF2P8MULB 32(SP), Y2, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y3, Y7, Y7
+	VGF2P8MULB (SP), Y7, Y8
+	VPXOR      Y8, Y3, Y3
+	VPXOR      Y2, Y6, Y6
+	VGF2P8MULB (SP), Y6, Y8
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y1, Y5, Y5
+	VGF2P8MULB (SP), Y5, Y8
+	VPXOR      Y8, Y1, Y1
+	VPXOR      Y0, Y4, Y4
+	VGF2P8MULB (SP), Y4, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      32(CX)(DX*1), Y0, Y0
+	VMOVDQU    Y0, 32(CX)(DX*1)
+	VPXOR      32(BX)(DX*1), Y1, Y1
+	VMOVDQU    Y1, 32(BX)(DX*1)
+	VPXOR      32(SI)(DX*1), Y2, Y2
+	VMOVDQU    Y2, 32(SI)(DX*1)
+	VPXOR      32(DI)(DX*1), Y3, Y3
+	VMOVDQU    Y3, 32(DI)(DX*1)
+	VPXOR      32(R8)(DX*1), Y4, Y4
+	VMOVDQU    Y4, 32(R8)(DX*1)
+	VPXOR      32(R9)(DX*1), Y5, Y5
+	VMOVDQU    Y5, 32(R9)(DX*1)
+	VPXOR      32(R10)(DX*1), Y6, Y6
+	VMOVDQU    Y6, 32(R10)(DX*1)
+	VPXOR      32(R11)(DX*1), Y7, Y7
+	VMOVDQU    Y7, 32(R11)(DX*1)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, DI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	ADDQ       $0x40, R11
+	SUBQ       $0x40, AX
+	JNZ        chIFFT8Acc_gfni_loop
+	VZEROUPPER
+	RET
+
+// func chFFT8Oop_gfni(buf []byte, dst []byte, dist int, tw uint64, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chFFT8Oop_gfni(SB), NOSPLIT, $288-72
+	MOVQ         tw+56(FP), AX
+	MOVBQZX      AL, CX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, BX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, SI
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, DI
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, R8
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 32(SP)
+	MOVQ         BX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 64(SP)
+	MOVQ         SI, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 96(SP)
+	MOVQ         DI, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 128(SP)
+	MOVQ         R8, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 160(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 192(SP)
+	MOVQ         dist+48(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	MOVQ         dst_base+24(FP), DX
+	SUBQ         CX, DX
+	LEAQ         (CX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+	LEAQ         (SI)(AX*1), DI
+	LEAQ         (DI)(AX*1), R8
+	LEAQ         (R8)(AX*1), R9
+	LEAQ         (R9)(AX*1), R10
+	LEAQ         (R10)(AX*1), R11
+
+chFFT8Oop_gfni_loop:
+	VMOVDQU    (CX), Y0
+	VMOVDQU    (BX), Y1
+	VMOVDQU    (SI), Y2
+	VMOVDQU    (DI), Y3
+	VMOVDQU    (R8), Y4
+	VMOVDQU    (R9), Y5
+	VMOVDQU    (R10), Y6
+	VMOVDQU    (R11), Y7
+	VGF2P8MULB (SP), Y4, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y0, Y4, Y4
+	VGF2P8MULB (SP), Y5, Y8
+	VPXOR      Y8, Y1, Y1
+	VPXOR      Y1, Y5, Y5
+	VGF2P8MULB (SP), Y6, Y8
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y2, Y6, Y6
+	VGF2P8MULB (SP), Y7, Y8
+	VPXOR      Y8, Y3, Y3
+	VPXOR      Y3, Y7, Y7
+	VGF2P8MULB 32(SP), Y2, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y0, Y2, Y2
+	VGF2P8MULB 32(SP), Y3, Y8
+	VPXOR      Y8, Y1, Y1
+	VPXOR      Y1, Y3, Y3
+	VGF2P8MULB 64(SP), Y6, Y8
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y4, Y6, Y6
+	VGF2P8MULB 64(SP), Y7, Y8
+	VPXOR      Y8, Y5, Y5
+	VPXOR      Y5, Y7, Y7
+	VGF2P8MULB 96(SP), Y1, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y0, Y1, Y1
+	VGF2P8MULB 128(SP), Y3, Y8
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y2, Y3, Y3
+	VGF2P8MULB 160(SP), Y5, Y8
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y4, Y5, Y5
+	VGF2P8MULB 192(SP), Y7, Y8
+	VPXOR      Y8, Y6, Y6
+	VPXOR      Y6, Y7, Y7
+	VMOVDQU    Y0, (CX)(DX*1)
+	VMOVDQU    Y1, (BX)(DX*1)
+	VMOVDQU    Y2, (SI)(DX*1)
+	VMOVDQU    Y3, (DI)(DX*1)
+	VMOVDQU    Y4, (R8)(DX*1)
+	VMOVDQU    Y5, (R9)(DX*1)
+	VMOVDQU    Y6, (R10)(DX*1)
+	VMOVDQU    Y7, (R11)(DX*1)
+	VMOVDQU    32(CX), Y0
+	VMOVDQU    32(BX), Y1
+	VMOVDQU    32(SI), Y2
+	VMOVDQU    32(DI), Y3
+	VMOVDQU    32(R8), Y4
+	VMOVDQU    32(R9), Y5
+	VMOVDQU    32(R10), Y6
+	VMOVDQU    32(R11), Y7
+	VGF2P8MULB (SP), Y4, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y0, Y4, Y4
+	VGF2P8MULB (SP), Y5, Y8
+	VPXOR      Y8, Y1, Y1
+	VPXOR      Y1, Y5, Y5
+	VGF2P8MULB (SP), Y6, Y8
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y2, Y6, Y6
+	VGF2P8MULB (SP), Y7, Y8
+	VPXOR      Y8, Y3, Y3
+	VPXOR      Y3, Y7, Y7
+	VGF2P8MULB 32(SP), Y2, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y0, Y2, Y2
+	VGF2P8MULB 32(SP), Y3, Y8
+	VPXOR      Y8, Y1, Y1
+	VPXOR      Y1, Y3, Y3
+	VGF2P8MULB 64(SP), Y6, Y8
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y4, Y6, Y6
+	VGF2P8MULB 64(SP), Y7, Y8
+	VPXOR      Y8, Y5, Y5
+	VPXOR      Y5, Y7, Y7
+	VGF2P8MULB 96(SP), Y1, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y0, Y1, Y1
+	VGF2P8MULB 128(SP), Y3, Y8
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y2, Y3, Y3
+	VGF2P8MULB 160(SP), Y5, Y8
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y4, Y5, Y5
+	VGF2P8MULB 192(SP), Y7, Y8
+	VPXOR      Y8, Y6, Y6
+	VPXOR      Y6, Y7, Y7
+	VMOVDQU    Y0, 32(CX)(DX*1)
+	VMOVDQU    Y1, 32(BX)(DX*1)
+	VMOVDQU    Y2, 32(SI)(DX*1)
+	VMOVDQU    Y3, 32(DI)(DX*1)
+	VMOVDQU    Y4, 32(R8)(DX*1)
+	VMOVDQU    Y5, 32(R9)(DX*1)
+	VMOVDQU    Y6, 32(R10)(DX*1)
+	VMOVDQU    Y7, 32(R11)(DX*1)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, DI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	ADDQ       $0x40, R11
+	SUBQ       $0x40, AX
+	JNZ        chFFT8Oop_gfni_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT8In_gfni(dst []byte, src [][]byte, n int, tw uint64, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chIFFT8In_gfni(SB), NOSPLIT, $288-72
+	MOVQ         tw+56(FP), AX
+	MOVBQZX      AL, CX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, BX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, SI
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, DI
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, R8
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 32(SP)
+	MOVQ         BX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 64(SP)
+	MOVQ         SI, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 96(SP)
+	MOVQ         DI, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 128(SP)
+	MOVQ         R8, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 160(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 192(SP)
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         (CX), DX
+	MOVQ         24(CX), BX
+	MOVQ         48(CX), SI
+	MOVQ         72(CX), DI
+	MOVQ         96(CX), R8
+	MOVQ         120(CX), R9
+	MOVQ         144(CX), R10
+	MOVQ         168(CX), CX
+	MOVQ         dst_base+0(FP), R11
+	MOVQ         AX, R12
+	LEAQ         (R11)(R12*2), R13
+	ADDQ         R12, R13
+	LEAQ         (R13)(R12*2), R14
+	ADDQ         R12, R14
+
+chIFFT8In_gfni_loop:
+	VMOVDQU    (DX), Y0
+	VMOVDQU    (BX), Y1
+	VMOVDQU    (SI), Y2
+	VMOVDQU    (DI), Y3
+	VMOVDQU    (R8), Y4
+	VMOVDQU    (R9), Y5
+	VMOVDQU    (R10), Y6
+	VMOVDQU    (CX), Y7
+	VPXOR      Y6, Y7, Y7
+	VGF2P8MULB 192(SP), Y7, Y8
+	VPXOR      Y8, Y6, Y6
+	VPXOR      Y4, Y5, Y5
+	VGF2P8MULB 160(SP), Y5, Y8
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y2, Y3, Y3
+	VGF2P8MULB 128(SP), Y3, Y8
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y0, Y1, Y1
+	VGF2P8MULB 96(SP), Y1, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y5, Y7, Y7
+	VGF2P8MULB 64(SP), Y7, Y8
+	VPXOR      Y8, Y5, Y5
+	VPXOR      Y4, Y6, Y6
+	VGF2P8MULB 64(SP), Y6, Y8
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y1, Y3, Y3
+	VGF2P8MULB 32(SP), Y3, Y8
+	VPXOR      Y8, Y1, Y1
+	VPXOR      Y0, Y2, Y2
+	VGF2P8MULB 32(SP), Y2, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y3, Y7, Y7
+	VGF2P8MULB (SP), Y7, Y8
+	VPXOR      Y8, Y3, Y3
+	VPXOR      Y2, Y6, Y6
+	VGF2P8MULB (SP), Y6, Y8
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y1, Y5, Y5
+	VGF2P8MULB (SP), Y5, Y8
+	VPXOR      Y8, Y1, Y1
+	VPXOR      Y0, Y4, Y4
+	VGF2P8MULB (SP), Y4, Y8
+	VPXOR      Y8, Y0, Y0
+	VMOVDQU    Y0, (R11)
+	VMOVDQU    Y1, (R11)(R12*1)
+	VMOVDQU    Y2, (R11)(R12*2)
+	VMOVDQU    Y3, (R13)
+	VMOVDQU    Y4, (R11)(R12*4)
+	VMOVDQU    Y5, (R13)(R12*2)
+	VMOVDQU    Y6, (R14)
+	VMOVDQU    Y7, (R14)(R12*1)
+	VMOVDQU    32(DX), Y0
+	VMOVDQU    32(BX), Y1
+	VMOVDQU    32(SI), Y2
+	VMOVDQU    32(DI), Y3
+	VMOVDQU    32(R8), Y4
+	VMOVDQU    32(R9), Y5
+	VMOVDQU    32(R10), Y6
+	VMOVDQU    32(CX), Y7
+	VPXOR      Y6, Y7, Y7
+	VGF2P8MULB 192(SP), Y7, Y8
+	VPXOR      Y8, Y6, Y6
+	VPXOR      Y4, Y5, Y5
+	VGF2P8MULB 160(SP), Y5, Y8
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y2, Y3, Y3
+	VGF2P8MULB 128(SP), Y3, Y8
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y0, Y1, Y1
+	VGF2P8MULB 96(SP), Y1, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y5, Y7, Y7
+	VGF2P8MULB 64(SP), Y7, Y8
+	VPXOR      Y8, Y5, Y5
+	VPXOR      Y4, Y6, Y6
+	VGF2P8MULB 64(SP), Y6, Y8
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y1, Y3, Y3
+	VGF2P8MULB 32(SP), Y3, Y8
+	VPXOR      Y8, Y1, Y1
+	VPXOR      Y0, Y2, Y2
+	VGF2P8MULB 32(SP), Y2, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y3, Y7, Y7
+	VGF2P8MULB (SP), Y7, Y8
+	VPXOR      Y8, Y3, Y3
+	VPXOR      Y2, Y6, Y6
+	VGF2P8MULB (SP), Y6, Y8
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y1, Y5, Y5
+	VGF2P8MULB (SP), Y5, Y8
+	VPXOR      Y8, Y1, Y1
+	VPXOR      Y0, Y4, Y4
+	VGF2P8MULB (SP), Y4, Y8
+	VPXOR      Y8, Y0, Y0
+	VMOVDQU    Y0, 32(R11)
+	VMOVDQU    Y1, 32(R11)(R12*1)
+	VMOVDQU    Y2, 32(R11)(R12*2)
+	VMOVDQU    Y3, 32(R13)
+	VMOVDQU    Y4, 32(R11)(R12*4)
+	VMOVDQU    Y5, 32(R13)(R12*2)
+	VMOVDQU    Y6, 32(R14)
+	VMOVDQU    Y7, 32(R14)(R12*1)
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, DI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, R11
+	ADDQ       $0x40, R13
+	ADDQ       $0x40, R14
+	SUBQ       $0x40, AX
+	JNZ        chIFFT8In_gfni_loop
+	VZEROUPPER
+	RET
+
+// func chFFT8Out_gfni(src []byte, dst [][]byte, n int, tw uint64, _ *[256][32]uint8)
+// Requires: AVX, AVX2, GFNI, SSE2
+TEXT ·chFFT8Out_gfni(SB), NOSPLIT, $288-72
+	MOVQ         tw+56(FP), AX
+	MOVBQZX      AL, CX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, BX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, SI
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, DI
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, R8
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, (SP)
+	MOVQ         DX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 32(SP)
+	MOVQ         BX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 64(SP)
+	MOVQ         SI, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 96(SP)
+	MOVQ         DI, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 128(SP)
+	MOVQ         R8, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 160(SP)
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Y0
+	VMOVDQU      Y0, 192(SP)
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+0(FP), CX
+	MOVQ         AX, DX
+	LEAQ         (CX)(DX*2), BX
+	ADDQ         DX, BX
+	LEAQ         (BX)(DX*2), SI
+	ADDQ         DX, SI
+	MOVQ         dst_base+24(FP), DI
+	MOVQ         (DI), R8
+	MOVQ         24(DI), R9
+	MOVQ         48(DI), R10
+	MOVQ         72(DI), R11
+	MOVQ         96(DI), R12
+	MOVQ         120(DI), R13
+	MOVQ         144(DI), R14
+	MOVQ         168(DI), DI
+
+chFFT8Out_gfni_loop:
+	VMOVDQU    (CX), Y0
+	VMOVDQU    (CX)(DX*1), Y1
+	VMOVDQU    (CX)(DX*2), Y2
+	VMOVDQU    (BX), Y3
+	VMOVDQU    (CX)(DX*4), Y4
+	VMOVDQU    (BX)(DX*2), Y5
+	VMOVDQU    (SI), Y6
+	VMOVDQU    (SI)(DX*1), Y7
+	VGF2P8MULB (SP), Y4, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y0, Y4, Y4
+	VGF2P8MULB (SP), Y5, Y8
+	VPXOR      Y8, Y1, Y1
+	VPXOR      Y1, Y5, Y5
+	VGF2P8MULB (SP), Y6, Y8
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y2, Y6, Y6
+	VGF2P8MULB (SP), Y7, Y8
+	VPXOR      Y8, Y3, Y3
+	VPXOR      Y3, Y7, Y7
+	VGF2P8MULB 32(SP), Y2, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y0, Y2, Y2
+	VGF2P8MULB 32(SP), Y3, Y8
+	VPXOR      Y8, Y1, Y1
+	VPXOR      Y1, Y3, Y3
+	VGF2P8MULB 64(SP), Y6, Y8
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y4, Y6, Y6
+	VGF2P8MULB 64(SP), Y7, Y8
+	VPXOR      Y8, Y5, Y5
+	VPXOR      Y5, Y7, Y7
+	VGF2P8MULB 96(SP), Y1, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y0, Y1, Y1
+	VGF2P8MULB 128(SP), Y3, Y8
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y2, Y3, Y3
+	VGF2P8MULB 160(SP), Y5, Y8
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y4, Y5, Y5
+	VGF2P8MULB 192(SP), Y7, Y8
+	VPXOR      Y8, Y6, Y6
+	VPXOR      Y6, Y7, Y7
+	VMOVDQU    Y0, (R8)
+	VMOVDQU    Y1, (R9)
+	VMOVDQU    Y2, (R10)
+	VMOVDQU    Y3, (R11)
+	VMOVDQU    Y4, (R12)
+	VMOVDQU    Y5, (R13)
+	VMOVDQU    Y6, (R14)
+	VMOVDQU    Y7, (DI)
+	VMOVDQU    32(CX), Y0
+	VMOVDQU    32(CX)(DX*1), Y1
+	VMOVDQU    32(CX)(DX*2), Y2
+	VMOVDQU    32(BX), Y3
+	VMOVDQU    32(CX)(DX*4), Y4
+	VMOVDQU    32(BX)(DX*2), Y5
+	VMOVDQU    32(SI), Y6
+	VMOVDQU    32(SI)(DX*1), Y7
+	VGF2P8MULB (SP), Y4, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y0, Y4, Y4
+	VGF2P8MULB (SP), Y5, Y8
+	VPXOR      Y8, Y1, Y1
+	VPXOR      Y1, Y5, Y5
+	VGF2P8MULB (SP), Y6, Y8
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y2, Y6, Y6
+	VGF2P8MULB (SP), Y7, Y8
+	VPXOR      Y8, Y3, Y3
+	VPXOR      Y3, Y7, Y7
+	VGF2P8MULB 32(SP), Y2, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y0, Y2, Y2
+	VGF2P8MULB 32(SP), Y3, Y8
+	VPXOR      Y8, Y1, Y1
+	VPXOR      Y1, Y3, Y3
+	VGF2P8MULB 64(SP), Y6, Y8
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y4, Y6, Y6
+	VGF2P8MULB 64(SP), Y7, Y8
+	VPXOR      Y8, Y5, Y5
+	VPXOR      Y5, Y7, Y7
+	VGF2P8MULB 96(SP), Y1, Y8
+	VPXOR      Y8, Y0, Y0
+	VPXOR      Y0, Y1, Y1
+	VGF2P8MULB 128(SP), Y3, Y8
+	VPXOR      Y8, Y2, Y2
+	VPXOR      Y2, Y3, Y3
+	VGF2P8MULB 160(SP), Y5, Y8
+	VPXOR      Y8, Y4, Y4
+	VPXOR      Y4, Y5, Y5
+	VGF2P8MULB 192(SP), Y7, Y8
+	VPXOR      Y8, Y6, Y6
+	VPXOR      Y6, Y7, Y7
+	VMOVDQU    Y0, 32(R8)
+	VMOVDQU    Y1, 32(R9)
+	VMOVDQU    Y2, 32(R10)
+	VMOVDQU    Y3, 32(R11)
+	VMOVDQU    Y4, 32(R12)
+	VMOVDQU    Y5, 32(R13)
+	VMOVDQU    Y6, 32(R14)
+	VMOVDQU    Y7, 32(DI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	ADDQ       $0x40, R11
+	ADDQ       $0x40, R12
+	ADDQ       $0x40, R13
+	ADDQ       $0x40, R14
+	ADDQ       $0x40, DI
+	SUBQ       $0x40, AX
+	JNZ        chFFT8Out_gfni_loop
+	VZEROUPPER
+	RET
+
+// func chXorMul_avx512_g(dst []byte, src []byte, t uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chXorMul_avx512_g(SB), NOSPLIT, $0-64
+	// chXorMul_avx512_g sets dst = t·(dst ^ src)
+	MOVQ            tbl+56(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVL            t+48(FP), CX
+	MOVBQZX         CL, DX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	SHLQ            $0x05, BX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(DX*1), Z1
+	VBROADCASTI32X4 (AX)(CX*1), Z2
+	VBROADCASTI32X4 (AX)(BX*1), Z3
+	VPXORQ          Z1, Z2, Z4
+	VSHUFI64X2      $0x00, Z2, Z1, Z1
+	VSHUFI64X2      $0x00, Z4, Z3, Z2
+	VBROADCASTI32X4 16(AX)(DX*1), Z3
+	VBROADCASTI32X4 16(AX)(CX*1), Z4
+	VBROADCASTI32X4 16(AX)(BX*1), Z5
+	VPXORQ          Z3, Z4, Z6
+	VSHUFI64X2      $0x00, Z4, Z3, Z3
+	VSHUFI64X2      $0x00, Z6, Z5, Z4
+	MOVQ            src_len+32(FP), AX
+	MOVQ            src_base+24(FP), CX
+	MOVQ            dst_base+0(FP), DX
+
+chXorMul_avx512_g_loop:
+	VMOVDQU64  (CX), Z5
+	VPXORQ     (DX), Z5, Z5
+	VPSRLQ     $0x04, Z5, Z6
+	VPANDQ     Z0, Z5, Z5
+	VPANDQ     Z0, Z6, Z6
+	VSHUFI64X2 $0x4e, Z5, Z5, Z7
+	VSHUFI64X2 $0x4e, Z6, Z6, Z8
+	VPSHUFB    Z5, Z1, Z5
+	VPSHUFB    Z6, Z3, Z6
+	VPSHUFB    Z7, Z2, Z7
+	VPSHUFB    Z8, Z4, Z8
+	VPXORQ     Z5, Z6, Z5
+	VPTERNLOGD $0x96, Z8, Z7, Z5
+	VMOVDQU64  Z5, (DX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	SUBQ       $0x40, AX
+	JNZ        chXorMul_avx512_g_loop
+	VZEROUPPER
+	RET
+
+// func chMul_avx512_s(dst []byte, src []byte, t uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chMul_avx512_s(SB), NOSPLIT, $0-64
+	// chMul_avx512_s sets dst = t·src. dst and src may be the same.
+	MOVQ            tbl+56(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVL            t+48(FP), CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z1
+	VBROADCASTI32X4 16(AX)(CX*1), Z2
+	MOVQ            src_len+32(FP), AX
+	MOVQ            src_base+24(FP), CX
+	MOVQ            dst_base+0(FP), DX
+
+chMul_avx512_s_loop:
+	VMOVDQU64 (CX), Z3
+	VPSRLQ    $0x04, Z3, Z4
+	VPANDQ    Z0, Z3, Z3
+	VPANDQ    Z0, Z4, Z4
+	VPSHUFB   Z3, Z1, Z3
+	VPSHUFB   Z4, Z2, Z4
+	VPXORQ    Z3, Z4, Z3
+	VMOVDQU64 Z3, (DX)
+	ADDQ      $0x40, CX
+	ADDQ      $0x40, DX
+	SUBQ      $0x40, AX
+	JNZ       chMul_avx512_s_loop
+	VZEROUPPER
+	RET
+
+// func chMulAdd_avx512_s(dst []byte, src []byte, t uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chMulAdd_avx512_s(SB), NOSPLIT, $0-64
+	// chMulAdd_avx512_s sets dst ^= t·src
+	MOVQ            tbl+56(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVL            t+48(FP), CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z1
+	VBROADCASTI32X4 16(AX)(CX*1), Z2
+	MOVQ            src_len+32(FP), AX
+	MOVQ            src_base+24(FP), CX
+	MOVQ            dst_base+0(FP), DX
+
+chMulAdd_avx512_s_loop:
+	VMOVDQU64  (CX), Z3
+	VMOVDQU64  (DX), Z4
+	VPSRLQ     $0x04, Z3, Z5
+	VPANDQ     Z0, Z3, Z3
+	VPANDQ     Z0, Z5, Z5
+	VPSHUFB    Z3, Z1, Z3
+	VPSHUFB    Z5, Z2, Z5
+	VPTERNLOGD $0x96, Z5, Z3, Z4
+	VMOVDQU64  Z4, (DX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	SUBQ       $0x40, AX
+	JNZ        chMulAdd_avx512_s_loop
+	VZEROUPPER
+	RET
+
+// func chFFT2_avx512_s(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chFFT2_avx512_s(SB), NOSPLIT, $0-48
+	MOVQ            tbl+40(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVL            t+32(FP), CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z1
+	VBROADCASTI32X4 16(AX)(CX*1), Z2
+	MOVQ            dist+24(FP), AX
+	MOVQ            buf_base+0(FP), CX
+	LEAQ            (CX)(AX*1), DX
+
+chFFT2_avx512_s_loop:
+	VMOVDQU64  (CX), Z3
+	VMOVDQU64  (DX), Z4
+	VPSRLQ     $0x04, Z4, Z6
+	VPANDQ     Z0, Z4, Z5
+	VPANDQ     Z0, Z6, Z6
+	VPSHUFB    Z5, Z1, Z5
+	VPSHUFB    Z6, Z2, Z6
+	VPTERNLOGD $0x96, Z6, Z5, Z3
+	VPXORQ     Z3, Z4, Z4
+	VMOVDQU64  Z3, (CX)
+	VMOVDQU64  Z4, (DX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	SUBQ       $0x40, AX
+	JNZ        chFFT2_avx512_s_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT2_avx512_s(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chIFFT2_avx512_s(SB), NOSPLIT, $0-48
+	MOVQ            tbl+40(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVL            t+32(FP), CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z1
+	VBROADCASTI32X4 16(AX)(CX*1), Z2
+	MOVQ            dist+24(FP), AX
+	MOVQ            buf_base+0(FP), CX
+	LEAQ            (CX)(AX*1), DX
+
+chIFFT2_avx512_s_loop:
+	VMOVDQU64  (CX), Z3
+	VMOVDQU64  (DX), Z4
+	VPXORQ     Z3, Z4, Z4
+	VPSRLQ     $0x04, Z4, Z6
+	VPANDQ     Z0, Z4, Z5
+	VPANDQ     Z0, Z6, Z6
+	VPSHUFB    Z5, Z1, Z5
+	VPSHUFB    Z6, Z2, Z6
+	VPTERNLOGD $0x96, Z6, Z5, Z3
+	VMOVDQU64  Z3, (CX)
+	VMOVDQU64  Z4, (DX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	SUBQ       $0x40, AX
+	JNZ        chIFFT2_avx512_s_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT2In_avx512_s(dst []byte, src [][]byte, n int, t uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chIFFT2In_avx512_s(SB), NOSPLIT, $0-72
+	MOVQ            tbl+64(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVL            t+56(FP), CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z1
+	VBROADCASTI32X4 16(AX)(CX*1), Z2
+	MOVQ            n+48(FP), AX
+	MOVQ            src_base+24(FP), CX
+	MOVQ            (CX), DX
+	MOVQ            24(CX), CX
+	MOVQ            dst_base+0(FP), BX
+	LEAQ            (BX)(AX*1), SI
+
+chIFFT2In_avx512_s_loop:
+	VMOVDQU64  (DX), Z3
+	VMOVDQU64  (CX), Z4
+	VPXORQ     Z3, Z4, Z4
+	VPSRLQ     $0x04, Z4, Z6
+	VPANDQ     Z0, Z4, Z5
+	VPANDQ     Z0, Z6, Z6
+	VPSHUFB    Z5, Z1, Z5
+	VPSHUFB    Z6, Z2, Z6
+	VPTERNLOGD $0x96, Z6, Z5, Z3
+	VMOVDQU64  Z3, (BX)
+	VMOVDQU64  Z4, (SI)
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chIFFT2In_avx512_s_loop
+	VZEROUPPER
+	RET
+
+// func chFFT2Out_avx512_s(src []byte, dst [][]byte, n int, t uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chFFT2Out_avx512_s(SB), NOSPLIT, $0-72
+	MOVQ            tbl+64(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVL            t+56(FP), CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z1
+	VBROADCASTI32X4 16(AX)(CX*1), Z2
+	MOVQ            n+48(FP), AX
+	MOVQ            src_base+0(FP), CX
+	LEAQ            (CX)(AX*1), DX
+	MOVQ            dst_base+24(FP), BX
+	MOVQ            (BX), SI
+	MOVQ            24(BX), BX
+
+chFFT2Out_avx512_s_loop:
+	VMOVDQU64  (CX), Z3
+	VMOVDQU64  (DX), Z4
+	VPSRLQ     $0x04, Z4, Z6
+	VPANDQ     Z0, Z4, Z5
+	VPANDQ     Z0, Z6, Z6
+	VPSHUFB    Z5, Z1, Z5
+	VPSHUFB    Z6, Z2, Z6
+	VPTERNLOGD $0x96, Z6, Z5, Z3
+	VPXORQ     Z3, Z4, Z4
+	VMOVDQU64  Z3, (SI)
+	VMOVDQU64  Z4, (BX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, BX
+	SUBQ       $0x40, AX
+	JNZ        chFFT2Out_avx512_s_loop
+	VZEROUPPER
+	RET
+
+// func chMul_avx512_g(dst []byte, src []byte, t uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chMul_avx512_g(SB), NOSPLIT, $0-64
+	// chMul_avx512_g sets dst = t·src. dst and src may be the same.
+	MOVQ            tbl+56(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVL            t+48(FP), CX
+	MOVBQZX         CL, DX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	SHLQ            $0x05, BX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(DX*1), Z1
+	VBROADCASTI32X4 (AX)(CX*1), Z2
+	VBROADCASTI32X4 (AX)(BX*1), Z3
+	VPXORQ          Z1, Z2, Z4
+	VSHUFI64X2      $0x00, Z2, Z1, Z1
+	VSHUFI64X2      $0x00, Z4, Z3, Z2
+	VBROADCASTI32X4 16(AX)(DX*1), Z3
+	VBROADCASTI32X4 16(AX)(CX*1), Z4
+	VBROADCASTI32X4 16(AX)(BX*1), Z5
+	VPXORQ          Z3, Z4, Z6
+	VSHUFI64X2      $0x00, Z4, Z3, Z3
+	VSHUFI64X2      $0x00, Z6, Z5, Z4
+	MOVQ            src_len+32(FP), AX
+	MOVQ            src_base+24(FP), CX
+	MOVQ            dst_base+0(FP), DX
+
+chMul_avx512_g_loop:
+	VMOVDQU64  (CX), Z5
+	VPSRLQ     $0x04, Z5, Z6
+	VPANDQ     Z0, Z5, Z5
+	VPANDQ     Z0, Z6, Z6
+	VSHUFI64X2 $0x4e, Z5, Z5, Z7
+	VSHUFI64X2 $0x4e, Z6, Z6, Z8
+	VPSHUFB    Z5, Z1, Z5
+	VPSHUFB    Z6, Z3, Z6
+	VPSHUFB    Z7, Z2, Z7
+	VPSHUFB    Z8, Z4, Z8
+	VPXORQ     Z5, Z6, Z5
+	VPTERNLOGD $0x96, Z8, Z7, Z5
+	VMOVDQU64  Z5, (DX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	SUBQ       $0x40, AX
+	JNZ        chMul_avx512_g_loop
+	VZEROUPPER
+	RET
+
+// func chMulAdd_avx512_g(dst []byte, src []byte, t uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chMulAdd_avx512_g(SB), NOSPLIT, $0-64
+	// chMulAdd_avx512_g sets dst ^= t·src
+	MOVQ            tbl+56(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVL            t+48(FP), CX
+	MOVBQZX         CL, DX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	SHLQ            $0x05, BX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(DX*1), Z1
+	VBROADCASTI32X4 (AX)(CX*1), Z2
+	VBROADCASTI32X4 (AX)(BX*1), Z3
+	VPXORQ          Z1, Z2, Z4
+	VSHUFI64X2      $0x00, Z2, Z1, Z1
+	VSHUFI64X2      $0x00, Z4, Z3, Z2
+	VBROADCASTI32X4 16(AX)(DX*1), Z3
+	VBROADCASTI32X4 16(AX)(CX*1), Z4
+	VBROADCASTI32X4 16(AX)(BX*1), Z5
+	VPXORQ          Z3, Z4, Z6
+	VSHUFI64X2      $0x00, Z4, Z3, Z3
+	VSHUFI64X2      $0x00, Z6, Z5, Z4
+	MOVQ            src_len+32(FP), AX
+	MOVQ            src_base+24(FP), CX
+	MOVQ            dst_base+0(FP), DX
+
+chMulAdd_avx512_g_loop:
+	VMOVDQU64  (CX), Z5
+	VMOVDQU64  (DX), Z6
+	VPSRLQ     $0x04, Z5, Z7
+	VPANDQ     Z0, Z5, Z5
+	VPANDQ     Z0, Z7, Z7
+	VSHUFI64X2 $0x4e, Z5, Z5, Z8
+	VSHUFI64X2 $0x4e, Z7, Z7, Z9
+	VPSHUFB    Z5, Z1, Z5
+	VPSHUFB    Z7, Z3, Z7
+	VPSHUFB    Z8, Z2, Z8
+	VPSHUFB    Z9, Z4, Z9
+	VPTERNLOGD $0x96, Z7, Z5, Z6
+	VPTERNLOGD $0x96, Z9, Z8, Z6
+	VMOVDQU64  Z6, (DX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	SUBQ       $0x40, AX
+	JNZ        chMulAdd_avx512_g_loop
+	VZEROUPPER
+	RET
+
+// func chFFT2_avx512_g(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chFFT2_avx512_g(SB), NOSPLIT, $0-48
+	MOVQ            tbl+40(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVL            t+32(FP), CX
+	MOVBQZX         CL, DX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	SHLQ            $0x05, BX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(DX*1), Z1
+	VBROADCASTI32X4 (AX)(CX*1), Z2
+	VBROADCASTI32X4 (AX)(BX*1), Z3
+	VPXORQ          Z1, Z2, Z4
+	VSHUFI64X2      $0x00, Z2, Z1, Z1
+	VSHUFI64X2      $0x00, Z4, Z3, Z2
+	VBROADCASTI32X4 16(AX)(DX*1), Z3
+	VBROADCASTI32X4 16(AX)(CX*1), Z4
+	VBROADCASTI32X4 16(AX)(BX*1), Z5
+	VPXORQ          Z3, Z4, Z6
+	VSHUFI64X2      $0x00, Z4, Z3, Z3
+	VSHUFI64X2      $0x00, Z6, Z5, Z4
+	MOVQ            dist+24(FP), AX
+	MOVQ            buf_base+0(FP), CX
+	LEAQ            (CX)(AX*1), DX
+
+chFFT2_avx512_g_loop:
+	VMOVDQU64  (CX), Z5
+	VMOVDQU64  (DX), Z6
+	VPSRLQ     $0x04, Z6, Z8
+	VPANDQ     Z0, Z6, Z7
+	VPANDQ     Z0, Z8, Z8
+	VSHUFI64X2 $0x4e, Z7, Z7, Z9
+	VSHUFI64X2 $0x4e, Z8, Z8, Z10
+	VPSHUFB    Z7, Z1, Z7
+	VPSHUFB    Z8, Z3, Z8
+	VPSHUFB    Z9, Z2, Z9
+	VPSHUFB    Z10, Z4, Z10
+	VPTERNLOGD $0x96, Z8, Z7, Z5
+	VPTERNLOGD $0x96, Z10, Z9, Z5
+	VPXORQ     Z5, Z6, Z6
+	VMOVDQU64  Z5, (CX)
+	VMOVDQU64  Z6, (DX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	SUBQ       $0x40, AX
+	JNZ        chFFT2_avx512_g_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT2_avx512_g(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chIFFT2_avx512_g(SB), NOSPLIT, $0-48
+	MOVQ            tbl+40(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVL            t+32(FP), CX
+	MOVBQZX         CL, DX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	SHLQ            $0x05, BX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(DX*1), Z1
+	VBROADCASTI32X4 (AX)(CX*1), Z2
+	VBROADCASTI32X4 (AX)(BX*1), Z3
+	VPXORQ          Z1, Z2, Z4
+	VSHUFI64X2      $0x00, Z2, Z1, Z1
+	VSHUFI64X2      $0x00, Z4, Z3, Z2
+	VBROADCASTI32X4 16(AX)(DX*1), Z3
+	VBROADCASTI32X4 16(AX)(CX*1), Z4
+	VBROADCASTI32X4 16(AX)(BX*1), Z5
+	VPXORQ          Z3, Z4, Z6
+	VSHUFI64X2      $0x00, Z4, Z3, Z3
+	VSHUFI64X2      $0x00, Z6, Z5, Z4
+	MOVQ            dist+24(FP), AX
+	MOVQ            buf_base+0(FP), CX
+	LEAQ            (CX)(AX*1), DX
+
+chIFFT2_avx512_g_loop:
+	VMOVDQU64  (CX), Z5
+	VMOVDQU64  (DX), Z6
+	VPXORQ     Z5, Z6, Z6
+	VPSRLQ     $0x04, Z6, Z8
+	VPANDQ     Z0, Z6, Z7
+	VPANDQ     Z0, Z8, Z8
+	VSHUFI64X2 $0x4e, Z7, Z7, Z9
+	VSHUFI64X2 $0x4e, Z8, Z8, Z10
+	VPSHUFB    Z7, Z1, Z7
+	VPSHUFB    Z8, Z3, Z8
+	VPSHUFB    Z9, Z2, Z9
+	VPSHUFB    Z10, Z4, Z10
+	VPTERNLOGD $0x96, Z8, Z7, Z5
+	VPTERNLOGD $0x96, Z10, Z9, Z5
+	VMOVDQU64  Z5, (CX)
+	VMOVDQU64  Z6, (DX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	SUBQ       $0x40, AX
+	JNZ        chIFFT2_avx512_g_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT2In_avx512_g(dst []byte, src [][]byte, n int, t uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chIFFT2In_avx512_g(SB), NOSPLIT, $0-72
+	MOVQ            tbl+64(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVL            t+56(FP), CX
+	MOVBQZX         CL, DX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	SHLQ            $0x05, BX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(DX*1), Z1
+	VBROADCASTI32X4 (AX)(CX*1), Z2
+	VBROADCASTI32X4 (AX)(BX*1), Z3
+	VPXORQ          Z1, Z2, Z4
+	VSHUFI64X2      $0x00, Z2, Z1, Z1
+	VSHUFI64X2      $0x00, Z4, Z3, Z2
+	VBROADCASTI32X4 16(AX)(DX*1), Z3
+	VBROADCASTI32X4 16(AX)(CX*1), Z4
+	VBROADCASTI32X4 16(AX)(BX*1), Z5
+	VPXORQ          Z3, Z4, Z6
+	VSHUFI64X2      $0x00, Z4, Z3, Z3
+	VSHUFI64X2      $0x00, Z6, Z5, Z4
+	MOVQ            n+48(FP), AX
+	MOVQ            src_base+24(FP), CX
+	MOVQ            (CX), DX
+	MOVQ            24(CX), CX
+	MOVQ            dst_base+0(FP), BX
+	LEAQ            (BX)(AX*1), SI
+
+chIFFT2In_avx512_g_loop:
+	VMOVDQU64  (DX), Z5
+	VMOVDQU64  (CX), Z6
+	VPXORQ     Z5, Z6, Z6
+	VPSRLQ     $0x04, Z6, Z8
+	VPANDQ     Z0, Z6, Z7
+	VPANDQ     Z0, Z8, Z8
+	VSHUFI64X2 $0x4e, Z7, Z7, Z9
+	VSHUFI64X2 $0x4e, Z8, Z8, Z10
+	VPSHUFB    Z7, Z1, Z7
+	VPSHUFB    Z8, Z3, Z8
+	VPSHUFB    Z9, Z2, Z9
+	VPSHUFB    Z10, Z4, Z10
+	VPTERNLOGD $0x96, Z8, Z7, Z5
+	VPTERNLOGD $0x96, Z10, Z9, Z5
+	VMOVDQU64  Z5, (BX)
+	VMOVDQU64  Z6, (SI)
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chIFFT2In_avx512_g_loop
+	VZEROUPPER
+	RET
+
+// func chFFT2Out_avx512_g(src []byte, dst [][]byte, n int, t uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chFFT2Out_avx512_g(SB), NOSPLIT, $0-72
+	MOVQ            tbl+64(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVL            t+56(FP), CX
+	MOVBQZX         CL, DX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	SHLQ            $0x05, BX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(DX*1), Z1
+	VBROADCASTI32X4 (AX)(CX*1), Z2
+	VBROADCASTI32X4 (AX)(BX*1), Z3
+	VPXORQ          Z1, Z2, Z4
+	VSHUFI64X2      $0x00, Z2, Z1, Z1
+	VSHUFI64X2      $0x00, Z4, Z3, Z2
+	VBROADCASTI32X4 16(AX)(DX*1), Z3
+	VBROADCASTI32X4 16(AX)(CX*1), Z4
+	VBROADCASTI32X4 16(AX)(BX*1), Z5
+	VPXORQ          Z3, Z4, Z6
+	VSHUFI64X2      $0x00, Z4, Z3, Z3
+	VSHUFI64X2      $0x00, Z6, Z5, Z4
+	MOVQ            n+48(FP), AX
+	MOVQ            src_base+0(FP), CX
+	LEAQ            (CX)(AX*1), DX
+	MOVQ            dst_base+24(FP), BX
+	MOVQ            (BX), SI
+	MOVQ            24(BX), BX
+
+chFFT2Out_avx512_g_loop:
+	VMOVDQU64  (CX), Z5
+	VMOVDQU64  (DX), Z6
+	VPSRLQ     $0x04, Z6, Z8
+	VPANDQ     Z0, Z6, Z7
+	VPANDQ     Z0, Z8, Z8
+	VSHUFI64X2 $0x4e, Z7, Z7, Z9
+	VSHUFI64X2 $0x4e, Z8, Z8, Z10
+	VPSHUFB    Z7, Z1, Z7
+	VPSHUFB    Z8, Z3, Z8
+	VPSHUFB    Z9, Z2, Z9
+	VPSHUFB    Z10, Z4, Z10
+	VPTERNLOGD $0x96, Z8, Z7, Z5
+	VPTERNLOGD $0x96, Z10, Z9, Z5
+	VPXORQ     Z5, Z6, Z6
+	VMOVDQU64  Z5, (SI)
+	VMOVDQU64  Z6, (BX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, BX
+	SUBQ       $0x40, AX
+	JNZ        chFFT2Out_avx512_g_loop
+	VZEROUPPER
+	RET
+
+// func chFFT4_avx512_sss(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chFFT4_avx512_sss(SB), NOSPLIT, $0-56
+	MOVQ            tbl+48(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVL            a+32(FP), CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z1
+	VBROADCASTI32X4 16(AX)(CX*1), Z2
+	MOVL            b+36(FP), CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z3
+	VBROADCASTI32X4 16(AX)(CX*1), Z4
+	MOVL            c+40(FP), CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z5
+	VBROADCASTI32X4 16(AX)(CX*1), Z6
+	MOVQ            dist+24(FP), AX
+	MOVQ            buf_base+0(FP), CX
+	LEAQ            (CX)(AX*1), DX
+	LEAQ            (DX)(AX*1), BX
+	LEAQ            (BX)(AX*1), SI
+
+chFFT4_avx512_sss_loop:
+	VMOVDQU64  (CX), Z7
+	VMOVDQU64  (DX), Z8
+	VMOVDQU64  (BX), Z9
+	VMOVDQU64  (SI), Z10
+	VPSRLQ     $0x04, Z9, Z12
+	VPANDQ     Z0, Z9, Z11
+	VPANDQ     Z0, Z12, Z12
+	VPSHUFB    Z11, Z1, Z11
+	VPSHUFB    Z12, Z2, Z12
+	VPTERNLOGD $0x96, Z12, Z11, Z7
+	VPXORQ     Z7, Z9, Z9
+	VPSRLQ     $0x04, Z10, Z12
+	VPANDQ     Z0, Z10, Z11
+	VPANDQ     Z0, Z12, Z12
+	VPSHUFB    Z11, Z1, Z11
+	VPSHUFB    Z12, Z2, Z12
+	VPTERNLOGD $0x96, Z12, Z11, Z8
+	VPXORQ     Z8, Z10, Z10
+	VPSRLQ     $0x04, Z8, Z12
+	VPANDQ     Z0, Z8, Z11
+	VPANDQ     Z0, Z12, Z12
+	VPSHUFB    Z11, Z3, Z11
+	VPSHUFB    Z12, Z4, Z12
+	VPTERNLOGD $0x96, Z12, Z11, Z7
+	VPXORQ     Z7, Z8, Z8
+	VPSRLQ     $0x04, Z10, Z12
+	VPANDQ     Z0, Z10, Z11
+	VPANDQ     Z0, Z12, Z12
+	VPSHUFB    Z11, Z5, Z11
+	VPSHUFB    Z12, Z6, Z12
+	VPTERNLOGD $0x96, Z12, Z11, Z9
+	VPXORQ     Z9, Z10, Z10
+	VMOVDQU64  Z7, (CX)
+	VMOVDQU64  Z8, (DX)
+	VMOVDQU64  Z9, (BX)
+	VMOVDQU64  Z10, (SI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chFFT4_avx512_sss_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4_avx512_sss(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chIFFT4_avx512_sss(SB), NOSPLIT, $0-56
+	MOVQ            tbl+48(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVL            a+32(FP), CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z1
+	VBROADCASTI32X4 16(AX)(CX*1), Z2
+	MOVL            b+36(FP), CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z3
+	VBROADCASTI32X4 16(AX)(CX*1), Z4
+	MOVL            c+40(FP), CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z5
+	VBROADCASTI32X4 16(AX)(CX*1), Z6
+	MOVQ            dist+24(FP), AX
+	MOVQ            buf_base+0(FP), CX
+	LEAQ            (CX)(AX*1), DX
+	LEAQ            (DX)(AX*1), BX
+	LEAQ            (BX)(AX*1), SI
+
+chIFFT4_avx512_sss_loop:
+	VMOVDQU64  (CX), Z7
+	VMOVDQU64  (DX), Z8
+	VMOVDQU64  (BX), Z9
+	VMOVDQU64  (SI), Z10
+	VPXORQ     Z9, Z10, Z10
+	VPSRLQ     $0x04, Z10, Z12
+	VPANDQ     Z0, Z10, Z11
+	VPANDQ     Z0, Z12, Z12
+	VPSHUFB    Z11, Z5, Z11
+	VPSHUFB    Z12, Z6, Z12
+	VPTERNLOGD $0x96, Z12, Z11, Z9
+	VPXORQ     Z7, Z8, Z8
+	VPSRLQ     $0x04, Z8, Z12
+	VPANDQ     Z0, Z8, Z11
+	VPANDQ     Z0, Z12, Z12
+	VPSHUFB    Z11, Z3, Z11
+	VPSHUFB    Z12, Z4, Z12
+	VPTERNLOGD $0x96, Z12, Z11, Z7
+	VPXORQ     Z8, Z10, Z10
+	VPSRLQ     $0x04, Z10, Z12
+	VPANDQ     Z0, Z10, Z11
+	VPANDQ     Z0, Z12, Z12
+	VPSHUFB    Z11, Z1, Z11
+	VPSHUFB    Z12, Z2, Z12
+	VPTERNLOGD $0x96, Z12, Z11, Z8
+	VPXORQ     Z7, Z9, Z9
+	VPSRLQ     $0x04, Z9, Z12
+	VPANDQ     Z0, Z9, Z11
+	VPANDQ     Z0, Z12, Z12
+	VPSHUFB    Z11, Z1, Z11
+	VPSHUFB    Z12, Z2, Z12
+	VPTERNLOGD $0x96, Z12, Z11, Z7
+	VMOVDQU64  Z7, (CX)
+	VMOVDQU64  Z8, (DX)
+	VMOVDQU64  Z9, (BX)
+	VMOVDQU64  Z10, (SI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chIFFT4_avx512_sss_loop
+	VZEROUPPER
+	RET
+
+// func chFFT4_avx512_sgg(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chFFT4_avx512_sgg(SB), NOSPLIT, $0-56
+	MOVQ            tbl+48(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVL            a+32(FP), CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z1
+	VBROADCASTI32X4 16(AX)(CX*1), Z2
+	MOVL            b+36(FP), CX
+	MOVBQZX         CL, DX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	SHLQ            $0x05, BX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(DX*1), Z3
+	VBROADCASTI32X4 (AX)(CX*1), Z4
+	VBROADCASTI32X4 (AX)(BX*1), Z5
+	VPXORQ          Z3, Z4, Z6
+	VSHUFI64X2      $0x00, Z4, Z3, Z3
+	VSHUFI64X2      $0x00, Z6, Z5, Z4
+	VBROADCASTI32X4 16(AX)(DX*1), Z5
+	VBROADCASTI32X4 16(AX)(CX*1), Z6
+	VBROADCASTI32X4 16(AX)(BX*1), Z7
+	VPXORQ          Z5, Z6, Z8
+	VSHUFI64X2      $0x00, Z6, Z5, Z5
+	VSHUFI64X2      $0x00, Z8, Z7, Z6
+	MOVL            c+40(FP), CX
+	MOVBQZX         CL, DX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	SHLQ            $0x05, BX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(DX*1), Z7
+	VBROADCASTI32X4 (AX)(CX*1), Z8
+	VBROADCASTI32X4 (AX)(BX*1), Z9
+	VPXORQ          Z7, Z8, Z10
+	VSHUFI64X2      $0x00, Z8, Z7, Z7
+	VSHUFI64X2      $0x00, Z10, Z9, Z8
+	VBROADCASTI32X4 16(AX)(DX*1), Z9
+	VBROADCASTI32X4 16(AX)(CX*1), Z10
+	VBROADCASTI32X4 16(AX)(BX*1), Z11
+	VPXORQ          Z9, Z10, Z12
+	VSHUFI64X2      $0x00, Z10, Z9, Z9
+	VSHUFI64X2      $0x00, Z12, Z11, Z10
+	MOVQ            dist+24(FP), AX
+	MOVQ            buf_base+0(FP), CX
+	LEAQ            (CX)(AX*1), DX
+	LEAQ            (DX)(AX*1), BX
+	LEAQ            (BX)(AX*1), SI
+
+chFFT4_avx512_sgg_loop:
+	VMOVDQU64  (CX), Z11
+	VMOVDQU64  (DX), Z12
+	VMOVDQU64  (BX), Z13
+	VMOVDQU64  (SI), Z14
+	VPSRLQ     $0x04, Z13, Z16
+	VPANDQ     Z0, Z13, Z15
+	VPANDQ     Z0, Z16, Z16
+	VPSHUFB    Z15, Z1, Z15
+	VPSHUFB    Z16, Z2, Z16
+	VPTERNLOGD $0x96, Z16, Z15, Z11
+	VPXORQ     Z11, Z13, Z13
+	VPSRLQ     $0x04, Z14, Z16
+	VPANDQ     Z0, Z14, Z15
+	VPANDQ     Z0, Z16, Z16
+	VPSHUFB    Z15, Z1, Z15
+	VPSHUFB    Z16, Z2, Z16
+	VPTERNLOGD $0x96, Z16, Z15, Z12
+	VPXORQ     Z12, Z14, Z14
+	VPSRLQ     $0x04, Z12, Z16
+	VPANDQ     Z0, Z12, Z15
+	VPANDQ     Z0, Z16, Z16
+	VSHUFI64X2 $0x4e, Z15, Z15, Z17
+	VSHUFI64X2 $0x4e, Z16, Z16, Z18
+	VPSHUFB    Z15, Z3, Z15
+	VPSHUFB    Z16, Z5, Z16
+	VPSHUFB    Z17, Z4, Z17
+	VPSHUFB    Z18, Z6, Z18
+	VPTERNLOGD $0x96, Z16, Z15, Z11
+	VPTERNLOGD $0x96, Z18, Z17, Z11
+	VPXORQ     Z11, Z12, Z12
+	VPSRLQ     $0x04, Z14, Z16
+	VPANDQ     Z0, Z14, Z15
+	VPANDQ     Z0, Z16, Z16
+	VSHUFI64X2 $0x4e, Z15, Z15, Z17
+	VSHUFI64X2 $0x4e, Z16, Z16, Z18
+	VPSHUFB    Z15, Z7, Z15
+	VPSHUFB    Z16, Z9, Z16
+	VPSHUFB    Z17, Z8, Z17
+	VPSHUFB    Z18, Z10, Z18
+	VPTERNLOGD $0x96, Z16, Z15, Z13
+	VPTERNLOGD $0x96, Z18, Z17, Z13
+	VPXORQ     Z13, Z14, Z14
+	VMOVDQU64  Z11, (CX)
+	VMOVDQU64  Z12, (DX)
+	VMOVDQU64  Z13, (BX)
+	VMOVDQU64  Z14, (SI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chFFT4_avx512_sgg_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4_avx512_sgg(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chIFFT4_avx512_sgg(SB), NOSPLIT, $0-56
+	MOVQ            tbl+48(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVL            a+32(FP), CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z1
+	VBROADCASTI32X4 16(AX)(CX*1), Z2
+	MOVL            b+36(FP), CX
+	MOVBQZX         CL, DX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	SHLQ            $0x05, BX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(DX*1), Z3
+	VBROADCASTI32X4 (AX)(CX*1), Z4
+	VBROADCASTI32X4 (AX)(BX*1), Z5
+	VPXORQ          Z3, Z4, Z6
+	VSHUFI64X2      $0x00, Z4, Z3, Z3
+	VSHUFI64X2      $0x00, Z6, Z5, Z4
+	VBROADCASTI32X4 16(AX)(DX*1), Z5
+	VBROADCASTI32X4 16(AX)(CX*1), Z6
+	VBROADCASTI32X4 16(AX)(BX*1), Z7
+	VPXORQ          Z5, Z6, Z8
+	VSHUFI64X2      $0x00, Z6, Z5, Z5
+	VSHUFI64X2      $0x00, Z8, Z7, Z6
+	MOVL            c+40(FP), CX
+	MOVBQZX         CL, DX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	SHLQ            $0x05, BX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(DX*1), Z7
+	VBROADCASTI32X4 (AX)(CX*1), Z8
+	VBROADCASTI32X4 (AX)(BX*1), Z9
+	VPXORQ          Z7, Z8, Z10
+	VSHUFI64X2      $0x00, Z8, Z7, Z7
+	VSHUFI64X2      $0x00, Z10, Z9, Z8
+	VBROADCASTI32X4 16(AX)(DX*1), Z9
+	VBROADCASTI32X4 16(AX)(CX*1), Z10
+	VBROADCASTI32X4 16(AX)(BX*1), Z11
+	VPXORQ          Z9, Z10, Z12
+	VSHUFI64X2      $0x00, Z10, Z9, Z9
+	VSHUFI64X2      $0x00, Z12, Z11, Z10
+	MOVQ            dist+24(FP), AX
+	MOVQ            buf_base+0(FP), CX
+	LEAQ            (CX)(AX*1), DX
+	LEAQ            (DX)(AX*1), BX
+	LEAQ            (BX)(AX*1), SI
+
+chIFFT4_avx512_sgg_loop:
+	VMOVDQU64  (CX), Z11
+	VMOVDQU64  (DX), Z12
+	VMOVDQU64  (BX), Z13
+	VMOVDQU64  (SI), Z14
+	VPXORQ     Z13, Z14, Z14
+	VPSRLQ     $0x04, Z14, Z16
+	VPANDQ     Z0, Z14, Z15
+	VPANDQ     Z0, Z16, Z16
+	VSHUFI64X2 $0x4e, Z15, Z15, Z17
+	VSHUFI64X2 $0x4e, Z16, Z16, Z18
+	VPSHUFB    Z15, Z7, Z15
+	VPSHUFB    Z16, Z9, Z16
+	VPSHUFB    Z17, Z8, Z17
+	VPSHUFB    Z18, Z10, Z18
+	VPTERNLOGD $0x96, Z16, Z15, Z13
+	VPTERNLOGD $0x96, Z18, Z17, Z13
+	VPXORQ     Z11, Z12, Z12
+	VPSRLQ     $0x04, Z12, Z16
+	VPANDQ     Z0, Z12, Z15
+	VPANDQ     Z0, Z16, Z16
+	VSHUFI64X2 $0x4e, Z15, Z15, Z17
+	VSHUFI64X2 $0x4e, Z16, Z16, Z18
+	VPSHUFB    Z15, Z3, Z15
+	VPSHUFB    Z16, Z5, Z16
+	VPSHUFB    Z17, Z4, Z17
+	VPSHUFB    Z18, Z6, Z18
+	VPTERNLOGD $0x96, Z16, Z15, Z11
+	VPTERNLOGD $0x96, Z18, Z17, Z11
+	VPXORQ     Z12, Z14, Z14
+	VPSRLQ     $0x04, Z14, Z16
+	VPANDQ     Z0, Z14, Z15
+	VPANDQ     Z0, Z16, Z16
+	VPSHUFB    Z15, Z1, Z15
+	VPSHUFB    Z16, Z2, Z16
+	VPTERNLOGD $0x96, Z16, Z15, Z12
+	VPXORQ     Z11, Z13, Z13
+	VPSRLQ     $0x04, Z13, Z16
+	VPANDQ     Z0, Z13, Z15
+	VPANDQ     Z0, Z16, Z16
+	VPSHUFB    Z15, Z1, Z15
+	VPSHUFB    Z16, Z2, Z16
+	VPTERNLOGD $0x96, Z16, Z15, Z11
+	VMOVDQU64  Z11, (CX)
+	VMOVDQU64  Z12, (DX)
+	VMOVDQU64  Z13, (BX)
+	VMOVDQU64  Z14, (SI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chIFFT4_avx512_sgg_loop
+	VZEROUPPER
+	RET
+
+// func chFFT4_avx512_ggg(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chFFT4_avx512_ggg(SB), NOSPLIT, $0-56
+	MOVQ            tbl+48(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVL            a+32(FP), CX
+	MOVBQZX         CL, DX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	SHLQ            $0x05, BX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(DX*1), Z1
+	VBROADCASTI32X4 (AX)(CX*1), Z2
+	VBROADCASTI32X4 (AX)(BX*1), Z3
+	VPXORQ          Z1, Z2, Z4
+	VSHUFI64X2      $0x00, Z2, Z1, Z1
+	VSHUFI64X2      $0x00, Z4, Z3, Z2
+	VBROADCASTI32X4 16(AX)(DX*1), Z3
+	VBROADCASTI32X4 16(AX)(CX*1), Z4
+	VBROADCASTI32X4 16(AX)(BX*1), Z5
+	VPXORQ          Z3, Z4, Z6
+	VSHUFI64X2      $0x00, Z4, Z3, Z3
+	VSHUFI64X2      $0x00, Z6, Z5, Z4
+	MOVL            b+36(FP), CX
+	MOVBQZX         CL, DX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	SHLQ            $0x05, BX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(DX*1), Z5
+	VBROADCASTI32X4 (AX)(CX*1), Z6
+	VBROADCASTI32X4 (AX)(BX*1), Z7
+	VPXORQ          Z5, Z6, Z8
+	VSHUFI64X2      $0x00, Z6, Z5, Z5
+	VSHUFI64X2      $0x00, Z8, Z7, Z6
+	VBROADCASTI32X4 16(AX)(DX*1), Z7
+	VBROADCASTI32X4 16(AX)(CX*1), Z8
+	VBROADCASTI32X4 16(AX)(BX*1), Z9
+	VPXORQ          Z7, Z8, Z10
+	VSHUFI64X2      $0x00, Z8, Z7, Z7
+	VSHUFI64X2      $0x00, Z10, Z9, Z8
+	MOVL            c+40(FP), CX
+	MOVBQZX         CL, DX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	SHLQ            $0x05, BX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(DX*1), Z9
+	VBROADCASTI32X4 (AX)(CX*1), Z10
+	VBROADCASTI32X4 (AX)(BX*1), Z11
+	VPXORQ          Z9, Z10, Z12
+	VSHUFI64X2      $0x00, Z10, Z9, Z9
+	VSHUFI64X2      $0x00, Z12, Z11, Z10
+	VBROADCASTI32X4 16(AX)(DX*1), Z11
+	VBROADCASTI32X4 16(AX)(CX*1), Z12
+	VBROADCASTI32X4 16(AX)(BX*1), Z13
+	VPXORQ          Z11, Z12, Z14
+	VSHUFI64X2      $0x00, Z12, Z11, Z11
+	VSHUFI64X2      $0x00, Z14, Z13, Z12
+	MOVQ            dist+24(FP), AX
+	MOVQ            buf_base+0(FP), CX
+	LEAQ            (CX)(AX*1), DX
+	LEAQ            (DX)(AX*1), BX
+	LEAQ            (BX)(AX*1), SI
+
+chFFT4_avx512_ggg_loop:
+	VMOVDQU64  (CX), Z13
+	VMOVDQU64  (DX), Z14
+	VMOVDQU64  (BX), Z15
+	VMOVDQU64  (SI), Z16
+	VPSRLQ     $0x04, Z15, Z18
+	VPANDQ     Z0, Z15, Z17
+	VPANDQ     Z0, Z18, Z18
+	VSHUFI64X2 $0x4e, Z17, Z17, Z19
+	VSHUFI64X2 $0x4e, Z18, Z18, Z20
+	VPSHUFB    Z17, Z1, Z17
+	VPSHUFB    Z18, Z3, Z18
+	VPSHUFB    Z19, Z2, Z19
+	VPSHUFB    Z20, Z4, Z20
+	VPTERNLOGD $0x96, Z18, Z17, Z13
+	VPTERNLOGD $0x96, Z20, Z19, Z13
+	VPXORQ     Z13, Z15, Z15
+	VPSRLQ     $0x04, Z16, Z18
+	VPANDQ     Z0, Z16, Z17
+	VPANDQ     Z0, Z18, Z18
+	VSHUFI64X2 $0x4e, Z17, Z17, Z19
+	VSHUFI64X2 $0x4e, Z18, Z18, Z20
+	VPSHUFB    Z17, Z1, Z17
+	VPSHUFB    Z18, Z3, Z18
+	VPSHUFB    Z19, Z2, Z19
+	VPSHUFB    Z20, Z4, Z20
+	VPTERNLOGD $0x96, Z18, Z17, Z14
+	VPTERNLOGD $0x96, Z20, Z19, Z14
+	VPXORQ     Z14, Z16, Z16
+	VPSRLQ     $0x04, Z14, Z18
+	VPANDQ     Z0, Z14, Z17
+	VPANDQ     Z0, Z18, Z18
+	VSHUFI64X2 $0x4e, Z17, Z17, Z19
+	VSHUFI64X2 $0x4e, Z18, Z18, Z20
+	VPSHUFB    Z17, Z5, Z17
+	VPSHUFB    Z18, Z7, Z18
+	VPSHUFB    Z19, Z6, Z19
+	VPSHUFB    Z20, Z8, Z20
+	VPTERNLOGD $0x96, Z18, Z17, Z13
+	VPTERNLOGD $0x96, Z20, Z19, Z13
+	VPXORQ     Z13, Z14, Z14
+	VPSRLQ     $0x04, Z16, Z18
+	VPANDQ     Z0, Z16, Z17
+	VPANDQ     Z0, Z18, Z18
+	VSHUFI64X2 $0x4e, Z17, Z17, Z19
+	VSHUFI64X2 $0x4e, Z18, Z18, Z20
+	VPSHUFB    Z17, Z9, Z17
+	VPSHUFB    Z18, Z11, Z18
+	VPSHUFB    Z19, Z10, Z19
+	VPSHUFB    Z20, Z12, Z20
+	VPTERNLOGD $0x96, Z18, Z17, Z15
+	VPTERNLOGD $0x96, Z20, Z19, Z15
+	VPXORQ     Z15, Z16, Z16
+	VMOVDQU64  Z13, (CX)
+	VMOVDQU64  Z14, (DX)
+	VMOVDQU64  Z15, (BX)
+	VMOVDQU64  Z16, (SI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chFFT4_avx512_ggg_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4_avx512_ggg(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chIFFT4_avx512_ggg(SB), NOSPLIT, $0-56
+	MOVQ            tbl+48(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVL            a+32(FP), CX
+	MOVBQZX         CL, DX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	SHLQ            $0x05, BX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(DX*1), Z1
+	VBROADCASTI32X4 (AX)(CX*1), Z2
+	VBROADCASTI32X4 (AX)(BX*1), Z3
+	VPXORQ          Z1, Z2, Z4
+	VSHUFI64X2      $0x00, Z2, Z1, Z1
+	VSHUFI64X2      $0x00, Z4, Z3, Z2
+	VBROADCASTI32X4 16(AX)(DX*1), Z3
+	VBROADCASTI32X4 16(AX)(CX*1), Z4
+	VBROADCASTI32X4 16(AX)(BX*1), Z5
+	VPXORQ          Z3, Z4, Z6
+	VSHUFI64X2      $0x00, Z4, Z3, Z3
+	VSHUFI64X2      $0x00, Z6, Z5, Z4
+	MOVL            b+36(FP), CX
+	MOVBQZX         CL, DX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	SHLQ            $0x05, BX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(DX*1), Z5
+	VBROADCASTI32X4 (AX)(CX*1), Z6
+	VBROADCASTI32X4 (AX)(BX*1), Z7
+	VPXORQ          Z5, Z6, Z8
+	VSHUFI64X2      $0x00, Z6, Z5, Z5
+	VSHUFI64X2      $0x00, Z8, Z7, Z6
+	VBROADCASTI32X4 16(AX)(DX*1), Z7
+	VBROADCASTI32X4 16(AX)(CX*1), Z8
+	VBROADCASTI32X4 16(AX)(BX*1), Z9
+	VPXORQ          Z7, Z8, Z10
+	VSHUFI64X2      $0x00, Z8, Z7, Z7
+	VSHUFI64X2      $0x00, Z10, Z9, Z8
+	MOVL            c+40(FP), CX
+	MOVBQZX         CL, DX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	SHLQ            $0x05, BX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(DX*1), Z9
+	VBROADCASTI32X4 (AX)(CX*1), Z10
+	VBROADCASTI32X4 (AX)(BX*1), Z11
+	VPXORQ          Z9, Z10, Z12
+	VSHUFI64X2      $0x00, Z10, Z9, Z9
+	VSHUFI64X2      $0x00, Z12, Z11, Z10
+	VBROADCASTI32X4 16(AX)(DX*1), Z11
+	VBROADCASTI32X4 16(AX)(CX*1), Z12
+	VBROADCASTI32X4 16(AX)(BX*1), Z13
+	VPXORQ          Z11, Z12, Z14
+	VSHUFI64X2      $0x00, Z12, Z11, Z11
+	VSHUFI64X2      $0x00, Z14, Z13, Z12
+	MOVQ            dist+24(FP), AX
+	MOVQ            buf_base+0(FP), CX
+	LEAQ            (CX)(AX*1), DX
+	LEAQ            (DX)(AX*1), BX
+	LEAQ            (BX)(AX*1), SI
+
+chIFFT4_avx512_ggg_loop:
+	VMOVDQU64  (CX), Z13
+	VMOVDQU64  (DX), Z14
+	VMOVDQU64  (BX), Z15
+	VMOVDQU64  (SI), Z16
+	VPXORQ     Z15, Z16, Z16
+	VPSRLQ     $0x04, Z16, Z18
+	VPANDQ     Z0, Z16, Z17
+	VPANDQ     Z0, Z18, Z18
+	VSHUFI64X2 $0x4e, Z17, Z17, Z19
+	VSHUFI64X2 $0x4e, Z18, Z18, Z20
+	VPSHUFB    Z17, Z9, Z17
+	VPSHUFB    Z18, Z11, Z18
+	VPSHUFB    Z19, Z10, Z19
+	VPSHUFB    Z20, Z12, Z20
+	VPTERNLOGD $0x96, Z18, Z17, Z15
+	VPTERNLOGD $0x96, Z20, Z19, Z15
+	VPXORQ     Z13, Z14, Z14
+	VPSRLQ     $0x04, Z14, Z18
+	VPANDQ     Z0, Z14, Z17
+	VPANDQ     Z0, Z18, Z18
+	VSHUFI64X2 $0x4e, Z17, Z17, Z19
+	VSHUFI64X2 $0x4e, Z18, Z18, Z20
+	VPSHUFB    Z17, Z5, Z17
+	VPSHUFB    Z18, Z7, Z18
+	VPSHUFB    Z19, Z6, Z19
+	VPSHUFB    Z20, Z8, Z20
+	VPTERNLOGD $0x96, Z18, Z17, Z13
+	VPTERNLOGD $0x96, Z20, Z19, Z13
+	VPXORQ     Z14, Z16, Z16
+	VPSRLQ     $0x04, Z16, Z18
+	VPANDQ     Z0, Z16, Z17
+	VPANDQ     Z0, Z18, Z18
+	VSHUFI64X2 $0x4e, Z17, Z17, Z19
+	VSHUFI64X2 $0x4e, Z18, Z18, Z20
+	VPSHUFB    Z17, Z1, Z17
+	VPSHUFB    Z18, Z3, Z18
+	VPSHUFB    Z19, Z2, Z19
+	VPSHUFB    Z20, Z4, Z20
+	VPTERNLOGD $0x96, Z18, Z17, Z14
+	VPTERNLOGD $0x96, Z20, Z19, Z14
+	VPXORQ     Z13, Z15, Z15
+	VPSRLQ     $0x04, Z15, Z18
+	VPANDQ     Z0, Z15, Z17
+	VPANDQ     Z0, Z18, Z18
+	VSHUFI64X2 $0x4e, Z17, Z17, Z19
+	VSHUFI64X2 $0x4e, Z18, Z18, Z20
+	VPSHUFB    Z17, Z1, Z17
+	VPSHUFB    Z18, Z3, Z18
+	VPSHUFB    Z19, Z2, Z19
+	VPSHUFB    Z20, Z4, Z20
+	VPTERNLOGD $0x96, Z18, Z17, Z13
+	VPTERNLOGD $0x96, Z20, Z19, Z13
+	VMOVDQU64  Z13, (CX)
+	VMOVDQU64  Z14, (DX)
+	VMOVDQU64  Z15, (BX)
+	VMOVDQU64  Z16, (SI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chIFFT4_avx512_ggg_loop
+	VZEROUPPER
+	RET
+
+// func chFFT4_avx512_zzs(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chFFT4_avx512_zzs(SB), NOSPLIT, $0-56
+	MOVQ            tbl+48(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVL            c+40(FP), CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z1
+	VBROADCASTI32X4 16(AX)(CX*1), Z2
+	MOVQ            dist+24(FP), AX
+	MOVQ            buf_base+0(FP), CX
+	LEAQ            (CX)(AX*1), DX
+	LEAQ            (DX)(AX*1), BX
+	LEAQ            (BX)(AX*1), SI
+
+chFFT4_avx512_zzs_loop:
+	VMOVDQU64  (CX), Z3
+	VMOVDQU64  (DX), Z4
+	VMOVDQU64  (BX), Z5
+	VMOVDQU64  (SI), Z6
+	VPXORQ     Z3, Z5, Z5
+	VPXORQ     Z4, Z6, Z6
+	VPXORQ     Z3, Z4, Z4
+	VPSRLQ     $0x04, Z6, Z8
+	VPANDQ     Z0, Z6, Z7
+	VPANDQ     Z0, Z8, Z8
+	VPSHUFB    Z7, Z1, Z7
+	VPSHUFB    Z8, Z2, Z8
+	VPTERNLOGD $0x96, Z8, Z7, Z5
+	VPXORQ     Z5, Z6, Z6
+	VMOVDQU64  Z3, (CX)
+	VMOVDQU64  Z4, (DX)
+	VMOVDQU64  Z5, (BX)
+	VMOVDQU64  Z6, (SI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chFFT4_avx512_zzs_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4_avx512_zzs(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chIFFT4_avx512_zzs(SB), NOSPLIT, $0-56
+	MOVQ            tbl+48(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVL            c+40(FP), CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z1
+	VBROADCASTI32X4 16(AX)(CX*1), Z2
+	MOVQ            dist+24(FP), AX
+	MOVQ            buf_base+0(FP), CX
+	LEAQ            (CX)(AX*1), DX
+	LEAQ            (DX)(AX*1), BX
+	LEAQ            (BX)(AX*1), SI
+
+chIFFT4_avx512_zzs_loop:
+	VMOVDQU64  (CX), Z3
+	VMOVDQU64  (DX), Z4
+	VMOVDQU64  (BX), Z5
+	VMOVDQU64  (SI), Z6
+	VPXORQ     Z5, Z6, Z6
+	VPSRLQ     $0x04, Z6, Z8
+	VPANDQ     Z0, Z6, Z7
+	VPANDQ     Z0, Z8, Z8
+	VPSHUFB    Z7, Z1, Z7
+	VPSHUFB    Z8, Z2, Z8
+	VPTERNLOGD $0x96, Z8, Z7, Z5
+	VPXORQ     Z3, Z4, Z4
+	VPXORQ     Z4, Z6, Z6
+	VPXORQ     Z3, Z5, Z5
+	VMOVDQU64  Z3, (CX)
+	VMOVDQU64  Z4, (DX)
+	VMOVDQU64  Z5, (BX)
+	VMOVDQU64  Z6, (SI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chIFFT4_avx512_zzs_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4Acc_avx512_sss(buf []byte, acc []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chIFFT4Acc_avx512_sss(SB), NOSPLIT, $0-80
+	MOVQ            tbl+72(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVL            a+56(FP), CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z1
+	VBROADCASTI32X4 16(AX)(CX*1), Z2
+	MOVL            b+60(FP), CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z3
+	VBROADCASTI32X4 16(AX)(CX*1), Z4
+	MOVL            c+64(FP), CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z5
+	VBROADCASTI32X4 16(AX)(CX*1), Z6
+	MOVQ            dist+48(FP), AX
+	MOVQ            buf_base+0(FP), CX
+	MOVQ            acc_base+24(FP), DX
+	SUBQ            CX, DX
+	LEAQ            (CX)(AX*1), BX
+	LEAQ            (BX)(AX*1), SI
+	LEAQ            (SI)(AX*1), DI
+
+chIFFT4Acc_avx512_sss_loop:
+	VMOVDQU64  (CX), Z7
+	VMOVDQU64  (BX), Z8
+	VMOVDQU64  (SI), Z9
+	VMOVDQU64  (DI), Z10
+	VPXORQ     Z9, Z10, Z10
+	VPSRLQ     $0x04, Z10, Z12
+	VPANDQ     Z0, Z10, Z11
+	VPANDQ     Z0, Z12, Z12
+	VPSHUFB    Z11, Z5, Z11
+	VPSHUFB    Z12, Z6, Z12
+	VPTERNLOGD $0x96, Z12, Z11, Z9
+	VPXORQ     Z7, Z8, Z8
+	VPSRLQ     $0x04, Z8, Z12
+	VPANDQ     Z0, Z8, Z11
+	VPANDQ     Z0, Z12, Z12
+	VPSHUFB    Z11, Z3, Z11
+	VPSHUFB    Z12, Z4, Z12
+	VPTERNLOGD $0x96, Z12, Z11, Z7
+	VPXORQ     Z8, Z10, Z10
+	VPSRLQ     $0x04, Z10, Z12
+	VPANDQ     Z0, Z10, Z11
+	VPANDQ     Z0, Z12, Z12
+	VPSHUFB    Z11, Z1, Z11
+	VPSHUFB    Z12, Z2, Z12
+	VPTERNLOGD $0x96, Z12, Z11, Z8
+	VPXORQ     Z7, Z9, Z9
+	VPSRLQ     $0x04, Z9, Z12
+	VPANDQ     Z0, Z9, Z11
+	VPANDQ     Z0, Z12, Z12
+	VPSHUFB    Z11, Z1, Z11
+	VPSHUFB    Z12, Z2, Z12
+	VPTERNLOGD $0x96, Z12, Z11, Z7
+	VPXORQ     (CX)(DX*1), Z7, Z7
+	VMOVDQU64  Z7, (CX)(DX*1)
+	VPXORQ     (BX)(DX*1), Z8, Z8
+	VMOVDQU64  Z8, (BX)(DX*1)
+	VPXORQ     (SI)(DX*1), Z9, Z9
+	VMOVDQU64  Z9, (SI)(DX*1)
+	VPXORQ     (DI)(DX*1), Z10, Z10
+	VMOVDQU64  Z10, (DI)(DX*1)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, DI
+	SUBQ       $0x40, AX
+	JNZ        chIFFT4Acc_avx512_sss_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4In_avx512_sss(dst []byte, src [][]byte, n int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chIFFT4In_avx512_sss(SB), NOSPLIT, $0-80
+	MOVQ            tbl+72(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVL            a+56(FP), CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z1
+	VBROADCASTI32X4 16(AX)(CX*1), Z2
+	MOVL            b+60(FP), CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z3
+	VBROADCASTI32X4 16(AX)(CX*1), Z4
+	MOVL            c+64(FP), CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z5
+	VBROADCASTI32X4 16(AX)(CX*1), Z6
+	MOVQ            n+48(FP), AX
+	MOVQ            src_base+24(FP), CX
+	MOVQ            (CX), DX
+	MOVQ            24(CX), BX
+	MOVQ            48(CX), SI
+	MOVQ            72(CX), CX
+	MOVQ            dst_base+0(FP), DI
+	LEAQ            (DI)(AX*1), R8
+	LEAQ            (R8)(AX*1), R9
+	LEAQ            (R9)(AX*1), R10
+
+chIFFT4In_avx512_sss_loop:
+	VMOVDQU64  (DX), Z7
+	VMOVDQU64  (BX), Z8
+	VMOVDQU64  (SI), Z9
+	VMOVDQU64  (CX), Z10
+	VPXORQ     Z9, Z10, Z10
+	VPSRLQ     $0x04, Z10, Z12
+	VPANDQ     Z0, Z10, Z11
+	VPANDQ     Z0, Z12, Z12
+	VPSHUFB    Z11, Z5, Z11
+	VPSHUFB    Z12, Z6, Z12
+	VPTERNLOGD $0x96, Z12, Z11, Z9
+	VPXORQ     Z7, Z8, Z8
+	VPSRLQ     $0x04, Z8, Z12
+	VPANDQ     Z0, Z8, Z11
+	VPANDQ     Z0, Z12, Z12
+	VPSHUFB    Z11, Z3, Z11
+	VPSHUFB    Z12, Z4, Z12
+	VPTERNLOGD $0x96, Z12, Z11, Z7
+	VPXORQ     Z8, Z10, Z10
+	VPSRLQ     $0x04, Z10, Z12
+	VPANDQ     Z0, Z10, Z11
+	VPANDQ     Z0, Z12, Z12
+	VPSHUFB    Z11, Z1, Z11
+	VPSHUFB    Z12, Z2, Z12
+	VPTERNLOGD $0x96, Z12, Z11, Z8
+	VPXORQ     Z7, Z9, Z9
+	VPSRLQ     $0x04, Z9, Z12
+	VPANDQ     Z0, Z9, Z11
+	VPANDQ     Z0, Z12, Z12
+	VPSHUFB    Z11, Z1, Z11
+	VPSHUFB    Z12, Z2, Z12
+	VPTERNLOGD $0x96, Z12, Z11, Z7
+	VMOVDQU64  Z7, (DI)
+	VMOVDQU64  Z8, (R8)
+	VMOVDQU64  Z9, (R9)
+	VMOVDQU64  Z10, (R10)
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	SUBQ       $0x40, AX
+	JNZ        chIFFT4In_avx512_sss_loop
+	VZEROUPPER
+	RET
+
+// func chFFT4Out_avx512_sss(src []byte, dst [][]byte, n int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chFFT4Out_avx512_sss(SB), NOSPLIT, $0-80
+	MOVQ            tbl+72(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVL            a+56(FP), CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z1
+	VBROADCASTI32X4 16(AX)(CX*1), Z2
+	MOVL            b+60(FP), CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z3
+	VBROADCASTI32X4 16(AX)(CX*1), Z4
+	MOVL            c+64(FP), CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z5
+	VBROADCASTI32X4 16(AX)(CX*1), Z6
+	MOVQ            n+48(FP), AX
+	MOVQ            src_base+0(FP), CX
+	LEAQ            (CX)(AX*1), DX
+	LEAQ            (DX)(AX*1), BX
+	LEAQ            (BX)(AX*1), SI
+	MOVQ            dst_base+24(FP), DI
+	MOVQ            (DI), R8
+	MOVQ            24(DI), R9
+	MOVQ            48(DI), R10
+	MOVQ            72(DI), DI
+
+chFFT4Out_avx512_sss_loop:
+	VMOVDQU64  (CX), Z7
+	VMOVDQU64  (DX), Z8
+	VMOVDQU64  (BX), Z9
+	VMOVDQU64  (SI), Z10
+	VPSRLQ     $0x04, Z9, Z12
+	VPANDQ     Z0, Z9, Z11
+	VPANDQ     Z0, Z12, Z12
+	VPSHUFB    Z11, Z1, Z11
+	VPSHUFB    Z12, Z2, Z12
+	VPTERNLOGD $0x96, Z12, Z11, Z7
+	VPXORQ     Z7, Z9, Z9
+	VPSRLQ     $0x04, Z10, Z12
+	VPANDQ     Z0, Z10, Z11
+	VPANDQ     Z0, Z12, Z12
+	VPSHUFB    Z11, Z1, Z11
+	VPSHUFB    Z12, Z2, Z12
+	VPTERNLOGD $0x96, Z12, Z11, Z8
+	VPXORQ     Z8, Z10, Z10
+	VPSRLQ     $0x04, Z8, Z12
+	VPANDQ     Z0, Z8, Z11
+	VPANDQ     Z0, Z12, Z12
+	VPSHUFB    Z11, Z3, Z11
+	VPSHUFB    Z12, Z4, Z12
+	VPTERNLOGD $0x96, Z12, Z11, Z7
+	VPXORQ     Z7, Z8, Z8
+	VPSRLQ     $0x04, Z10, Z12
+	VPANDQ     Z0, Z10, Z11
+	VPANDQ     Z0, Z12, Z12
+	VPSHUFB    Z11, Z5, Z11
+	VPSHUFB    Z12, Z6, Z12
+	VPTERNLOGD $0x96, Z12, Z11, Z9
+	VPXORQ     Z9, Z10, Z10
+	VMOVDQU64  Z7, (R8)
+	VMOVDQU64  Z8, (R9)
+	VMOVDQU64  Z9, (R10)
+	VMOVDQU64  Z10, (DI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	ADDQ       $0x40, DI
+	SUBQ       $0x40, AX
+	JNZ        chFFT4Out_avx512_sss_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4Acc_avx512_ggg(buf []byte, acc []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chIFFT4Acc_avx512_ggg(SB), NOSPLIT, $0-80
+	MOVQ            tbl+72(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVL            a+56(FP), CX
+	MOVBQZX         CL, DX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	SHLQ            $0x05, BX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(DX*1), Z1
+	VBROADCASTI32X4 (AX)(CX*1), Z2
+	VBROADCASTI32X4 (AX)(BX*1), Z3
+	VPXORQ          Z1, Z2, Z4
+	VSHUFI64X2      $0x00, Z2, Z1, Z1
+	VSHUFI64X2      $0x00, Z4, Z3, Z2
+	VBROADCASTI32X4 16(AX)(DX*1), Z3
+	VBROADCASTI32X4 16(AX)(CX*1), Z4
+	VBROADCASTI32X4 16(AX)(BX*1), Z5
+	VPXORQ          Z3, Z4, Z6
+	VSHUFI64X2      $0x00, Z4, Z3, Z3
+	VSHUFI64X2      $0x00, Z6, Z5, Z4
+	MOVL            b+60(FP), CX
+	MOVBQZX         CL, DX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	SHLQ            $0x05, BX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(DX*1), Z5
+	VBROADCASTI32X4 (AX)(CX*1), Z6
+	VBROADCASTI32X4 (AX)(BX*1), Z7
+	VPXORQ          Z5, Z6, Z8
+	VSHUFI64X2      $0x00, Z6, Z5, Z5
+	VSHUFI64X2      $0x00, Z8, Z7, Z6
+	VBROADCASTI32X4 16(AX)(DX*1), Z7
+	VBROADCASTI32X4 16(AX)(CX*1), Z8
+	VBROADCASTI32X4 16(AX)(BX*1), Z9
+	VPXORQ          Z7, Z8, Z10
+	VSHUFI64X2      $0x00, Z8, Z7, Z7
+	VSHUFI64X2      $0x00, Z10, Z9, Z8
+	MOVL            c+64(FP), CX
+	MOVBQZX         CL, DX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	SHLQ            $0x05, BX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(DX*1), Z9
+	VBROADCASTI32X4 (AX)(CX*1), Z10
+	VBROADCASTI32X4 (AX)(BX*1), Z11
+	VPXORQ          Z9, Z10, Z12
+	VSHUFI64X2      $0x00, Z10, Z9, Z9
+	VSHUFI64X2      $0x00, Z12, Z11, Z10
+	VBROADCASTI32X4 16(AX)(DX*1), Z11
+	VBROADCASTI32X4 16(AX)(CX*1), Z12
+	VBROADCASTI32X4 16(AX)(BX*1), Z13
+	VPXORQ          Z11, Z12, Z14
+	VSHUFI64X2      $0x00, Z12, Z11, Z11
+	VSHUFI64X2      $0x00, Z14, Z13, Z12
+	MOVQ            dist+48(FP), AX
+	MOVQ            buf_base+0(FP), CX
+	MOVQ            acc_base+24(FP), DX
+	SUBQ            CX, DX
+	LEAQ            (CX)(AX*1), BX
+	LEAQ            (BX)(AX*1), SI
+	LEAQ            (SI)(AX*1), DI
+
+chIFFT4Acc_avx512_ggg_loop:
+	VMOVDQU64  (CX), Z13
+	VMOVDQU64  (BX), Z14
+	VMOVDQU64  (SI), Z15
+	VMOVDQU64  (DI), Z16
+	VPXORQ     Z15, Z16, Z16
+	VPSRLQ     $0x04, Z16, Z18
+	VPANDQ     Z0, Z16, Z17
+	VPANDQ     Z0, Z18, Z18
+	VSHUFI64X2 $0x4e, Z17, Z17, Z19
+	VSHUFI64X2 $0x4e, Z18, Z18, Z20
+	VPSHUFB    Z17, Z9, Z17
+	VPSHUFB    Z18, Z11, Z18
+	VPSHUFB    Z19, Z10, Z19
+	VPSHUFB    Z20, Z12, Z20
+	VPTERNLOGD $0x96, Z18, Z17, Z15
+	VPTERNLOGD $0x96, Z20, Z19, Z15
+	VPXORQ     Z13, Z14, Z14
+	VPSRLQ     $0x04, Z14, Z18
+	VPANDQ     Z0, Z14, Z17
+	VPANDQ     Z0, Z18, Z18
+	VSHUFI64X2 $0x4e, Z17, Z17, Z19
+	VSHUFI64X2 $0x4e, Z18, Z18, Z20
+	VPSHUFB    Z17, Z5, Z17
+	VPSHUFB    Z18, Z7, Z18
+	VPSHUFB    Z19, Z6, Z19
+	VPSHUFB    Z20, Z8, Z20
+	VPTERNLOGD $0x96, Z18, Z17, Z13
+	VPTERNLOGD $0x96, Z20, Z19, Z13
+	VPXORQ     Z14, Z16, Z16
+	VPSRLQ     $0x04, Z16, Z18
+	VPANDQ     Z0, Z16, Z17
+	VPANDQ     Z0, Z18, Z18
+	VSHUFI64X2 $0x4e, Z17, Z17, Z19
+	VSHUFI64X2 $0x4e, Z18, Z18, Z20
+	VPSHUFB    Z17, Z1, Z17
+	VPSHUFB    Z18, Z3, Z18
+	VPSHUFB    Z19, Z2, Z19
+	VPSHUFB    Z20, Z4, Z20
+	VPTERNLOGD $0x96, Z18, Z17, Z14
+	VPTERNLOGD $0x96, Z20, Z19, Z14
+	VPXORQ     Z13, Z15, Z15
+	VPSRLQ     $0x04, Z15, Z18
+	VPANDQ     Z0, Z15, Z17
+	VPANDQ     Z0, Z18, Z18
+	VSHUFI64X2 $0x4e, Z17, Z17, Z19
+	VSHUFI64X2 $0x4e, Z18, Z18, Z20
+	VPSHUFB    Z17, Z1, Z17
+	VPSHUFB    Z18, Z3, Z18
+	VPSHUFB    Z19, Z2, Z19
+	VPSHUFB    Z20, Z4, Z20
+	VPTERNLOGD $0x96, Z18, Z17, Z13
+	VPTERNLOGD $0x96, Z20, Z19, Z13
+	VPXORQ     (CX)(DX*1), Z13, Z13
+	VMOVDQU64  Z13, (CX)(DX*1)
+	VPXORQ     (BX)(DX*1), Z14, Z14
+	VMOVDQU64  Z14, (BX)(DX*1)
+	VPXORQ     (SI)(DX*1), Z15, Z15
+	VMOVDQU64  Z15, (SI)(DX*1)
+	VPXORQ     (DI)(DX*1), Z16, Z16
+	VMOVDQU64  Z16, (DI)(DX*1)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, DI
+	SUBQ       $0x40, AX
+	JNZ        chIFFT4Acc_avx512_ggg_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4In_avx512_ggg(dst []byte, src [][]byte, n int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chIFFT4In_avx512_ggg(SB), NOSPLIT, $0-80
+	MOVQ            tbl+72(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVL            a+56(FP), CX
+	MOVBQZX         CL, DX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	SHLQ            $0x05, BX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(DX*1), Z1
+	VBROADCASTI32X4 (AX)(CX*1), Z2
+	VBROADCASTI32X4 (AX)(BX*1), Z3
+	VPXORQ          Z1, Z2, Z4
+	VSHUFI64X2      $0x00, Z2, Z1, Z1
+	VSHUFI64X2      $0x00, Z4, Z3, Z2
+	VBROADCASTI32X4 16(AX)(DX*1), Z3
+	VBROADCASTI32X4 16(AX)(CX*1), Z4
+	VBROADCASTI32X4 16(AX)(BX*1), Z5
+	VPXORQ          Z3, Z4, Z6
+	VSHUFI64X2      $0x00, Z4, Z3, Z3
+	VSHUFI64X2      $0x00, Z6, Z5, Z4
+	MOVL            b+60(FP), CX
+	MOVBQZX         CL, DX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	SHLQ            $0x05, BX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(DX*1), Z5
+	VBROADCASTI32X4 (AX)(CX*1), Z6
+	VBROADCASTI32X4 (AX)(BX*1), Z7
+	VPXORQ          Z5, Z6, Z8
+	VSHUFI64X2      $0x00, Z6, Z5, Z5
+	VSHUFI64X2      $0x00, Z8, Z7, Z6
+	VBROADCASTI32X4 16(AX)(DX*1), Z7
+	VBROADCASTI32X4 16(AX)(CX*1), Z8
+	VBROADCASTI32X4 16(AX)(BX*1), Z9
+	VPXORQ          Z7, Z8, Z10
+	VSHUFI64X2      $0x00, Z8, Z7, Z7
+	VSHUFI64X2      $0x00, Z10, Z9, Z8
+	MOVL            c+64(FP), CX
+	MOVBQZX         CL, DX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	SHLQ            $0x05, BX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(DX*1), Z9
+	VBROADCASTI32X4 (AX)(CX*1), Z10
+	VBROADCASTI32X4 (AX)(BX*1), Z11
+	VPXORQ          Z9, Z10, Z12
+	VSHUFI64X2      $0x00, Z10, Z9, Z9
+	VSHUFI64X2      $0x00, Z12, Z11, Z10
+	VBROADCASTI32X4 16(AX)(DX*1), Z11
+	VBROADCASTI32X4 16(AX)(CX*1), Z12
+	VBROADCASTI32X4 16(AX)(BX*1), Z13
+	VPXORQ          Z11, Z12, Z14
+	VSHUFI64X2      $0x00, Z12, Z11, Z11
+	VSHUFI64X2      $0x00, Z14, Z13, Z12
+	MOVQ            n+48(FP), AX
+	MOVQ            src_base+24(FP), CX
+	MOVQ            (CX), DX
+	MOVQ            24(CX), BX
+	MOVQ            48(CX), SI
+	MOVQ            72(CX), CX
+	MOVQ            dst_base+0(FP), DI
+	LEAQ            (DI)(AX*1), R8
+	LEAQ            (R8)(AX*1), R9
+	LEAQ            (R9)(AX*1), R10
+
+chIFFT4In_avx512_ggg_loop:
+	VMOVDQU64  (DX), Z13
+	VMOVDQU64  (BX), Z14
+	VMOVDQU64  (SI), Z15
+	VMOVDQU64  (CX), Z16
+	VPXORQ     Z15, Z16, Z16
+	VPSRLQ     $0x04, Z16, Z18
+	VPANDQ     Z0, Z16, Z17
+	VPANDQ     Z0, Z18, Z18
+	VSHUFI64X2 $0x4e, Z17, Z17, Z19
+	VSHUFI64X2 $0x4e, Z18, Z18, Z20
+	VPSHUFB    Z17, Z9, Z17
+	VPSHUFB    Z18, Z11, Z18
+	VPSHUFB    Z19, Z10, Z19
+	VPSHUFB    Z20, Z12, Z20
+	VPTERNLOGD $0x96, Z18, Z17, Z15
+	VPTERNLOGD $0x96, Z20, Z19, Z15
+	VPXORQ     Z13, Z14, Z14
+	VPSRLQ     $0x04, Z14, Z18
+	VPANDQ     Z0, Z14, Z17
+	VPANDQ     Z0, Z18, Z18
+	VSHUFI64X2 $0x4e, Z17, Z17, Z19
+	VSHUFI64X2 $0x4e, Z18, Z18, Z20
+	VPSHUFB    Z17, Z5, Z17
+	VPSHUFB    Z18, Z7, Z18
+	VPSHUFB    Z19, Z6, Z19
+	VPSHUFB    Z20, Z8, Z20
+	VPTERNLOGD $0x96, Z18, Z17, Z13
+	VPTERNLOGD $0x96, Z20, Z19, Z13
+	VPXORQ     Z14, Z16, Z16
+	VPSRLQ     $0x04, Z16, Z18
+	VPANDQ     Z0, Z16, Z17
+	VPANDQ     Z0, Z18, Z18
+	VSHUFI64X2 $0x4e, Z17, Z17, Z19
+	VSHUFI64X2 $0x4e, Z18, Z18, Z20
+	VPSHUFB    Z17, Z1, Z17
+	VPSHUFB    Z18, Z3, Z18
+	VPSHUFB    Z19, Z2, Z19
+	VPSHUFB    Z20, Z4, Z20
+	VPTERNLOGD $0x96, Z18, Z17, Z14
+	VPTERNLOGD $0x96, Z20, Z19, Z14
+	VPXORQ     Z13, Z15, Z15
+	VPSRLQ     $0x04, Z15, Z18
+	VPANDQ     Z0, Z15, Z17
+	VPANDQ     Z0, Z18, Z18
+	VSHUFI64X2 $0x4e, Z17, Z17, Z19
+	VSHUFI64X2 $0x4e, Z18, Z18, Z20
+	VPSHUFB    Z17, Z1, Z17
+	VPSHUFB    Z18, Z3, Z18
+	VPSHUFB    Z19, Z2, Z19
+	VPSHUFB    Z20, Z4, Z20
+	VPTERNLOGD $0x96, Z18, Z17, Z13
+	VPTERNLOGD $0x96, Z20, Z19, Z13
+	VMOVDQU64  Z13, (DI)
+	VMOVDQU64  Z14, (R8)
+	VMOVDQU64  Z15, (R9)
+	VMOVDQU64  Z16, (R10)
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	SUBQ       $0x40, AX
+	JNZ        chIFFT4In_avx512_ggg_loop
+	VZEROUPPER
+	RET
+
+// func chFFT4Out_avx512_ggg(src []byte, dst [][]byte, n int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chFFT4Out_avx512_ggg(SB), NOSPLIT, $0-80
+	MOVQ            tbl+72(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVL            a+56(FP), CX
+	MOVBQZX         CL, DX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	SHLQ            $0x05, BX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(DX*1), Z1
+	VBROADCASTI32X4 (AX)(CX*1), Z2
+	VBROADCASTI32X4 (AX)(BX*1), Z3
+	VPXORQ          Z1, Z2, Z4
+	VSHUFI64X2      $0x00, Z2, Z1, Z1
+	VSHUFI64X2      $0x00, Z4, Z3, Z2
+	VBROADCASTI32X4 16(AX)(DX*1), Z3
+	VBROADCASTI32X4 16(AX)(CX*1), Z4
+	VBROADCASTI32X4 16(AX)(BX*1), Z5
+	VPXORQ          Z3, Z4, Z6
+	VSHUFI64X2      $0x00, Z4, Z3, Z3
+	VSHUFI64X2      $0x00, Z6, Z5, Z4
+	MOVL            b+60(FP), CX
+	MOVBQZX         CL, DX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	SHLQ            $0x05, BX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(DX*1), Z5
+	VBROADCASTI32X4 (AX)(CX*1), Z6
+	VBROADCASTI32X4 (AX)(BX*1), Z7
+	VPXORQ          Z5, Z6, Z8
+	VSHUFI64X2      $0x00, Z6, Z5, Z5
+	VSHUFI64X2      $0x00, Z8, Z7, Z6
+	VBROADCASTI32X4 16(AX)(DX*1), Z7
+	VBROADCASTI32X4 16(AX)(CX*1), Z8
+	VBROADCASTI32X4 16(AX)(BX*1), Z9
+	VPXORQ          Z7, Z8, Z10
+	VSHUFI64X2      $0x00, Z8, Z7, Z7
+	VSHUFI64X2      $0x00, Z10, Z9, Z8
+	MOVL            c+64(FP), CX
+	MOVBQZX         CL, DX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRL            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	SHLQ            $0x05, BX
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(DX*1), Z9
+	VBROADCASTI32X4 (AX)(CX*1), Z10
+	VBROADCASTI32X4 (AX)(BX*1), Z11
+	VPXORQ          Z9, Z10, Z12
+	VSHUFI64X2      $0x00, Z10, Z9, Z9
+	VSHUFI64X2      $0x00, Z12, Z11, Z10
+	VBROADCASTI32X4 16(AX)(DX*1), Z11
+	VBROADCASTI32X4 16(AX)(CX*1), Z12
+	VBROADCASTI32X4 16(AX)(BX*1), Z13
+	VPXORQ          Z11, Z12, Z14
+	VSHUFI64X2      $0x00, Z12, Z11, Z11
+	VSHUFI64X2      $0x00, Z14, Z13, Z12
+	MOVQ            n+48(FP), AX
+	MOVQ            src_base+0(FP), CX
+	LEAQ            (CX)(AX*1), DX
+	LEAQ            (DX)(AX*1), BX
+	LEAQ            (BX)(AX*1), SI
+	MOVQ            dst_base+24(FP), DI
+	MOVQ            (DI), R8
+	MOVQ            24(DI), R9
+	MOVQ            48(DI), R10
+	MOVQ            72(DI), DI
+
+chFFT4Out_avx512_ggg_loop:
+	VMOVDQU64  (CX), Z13
+	VMOVDQU64  (DX), Z14
+	VMOVDQU64  (BX), Z15
+	VMOVDQU64  (SI), Z16
+	VPSRLQ     $0x04, Z15, Z18
+	VPANDQ     Z0, Z15, Z17
+	VPANDQ     Z0, Z18, Z18
+	VSHUFI64X2 $0x4e, Z17, Z17, Z19
+	VSHUFI64X2 $0x4e, Z18, Z18, Z20
+	VPSHUFB    Z17, Z1, Z17
+	VPSHUFB    Z18, Z3, Z18
+	VPSHUFB    Z19, Z2, Z19
+	VPSHUFB    Z20, Z4, Z20
+	VPTERNLOGD $0x96, Z18, Z17, Z13
+	VPTERNLOGD $0x96, Z20, Z19, Z13
+	VPXORQ     Z13, Z15, Z15
+	VPSRLQ     $0x04, Z16, Z18
+	VPANDQ     Z0, Z16, Z17
+	VPANDQ     Z0, Z18, Z18
+	VSHUFI64X2 $0x4e, Z17, Z17, Z19
+	VSHUFI64X2 $0x4e, Z18, Z18, Z20
+	VPSHUFB    Z17, Z1, Z17
+	VPSHUFB    Z18, Z3, Z18
+	VPSHUFB    Z19, Z2, Z19
+	VPSHUFB    Z20, Z4, Z20
+	VPTERNLOGD $0x96, Z18, Z17, Z14
+	VPTERNLOGD $0x96, Z20, Z19, Z14
+	VPXORQ     Z14, Z16, Z16
+	VPSRLQ     $0x04, Z14, Z18
+	VPANDQ     Z0, Z14, Z17
+	VPANDQ     Z0, Z18, Z18
+	VSHUFI64X2 $0x4e, Z17, Z17, Z19
+	VSHUFI64X2 $0x4e, Z18, Z18, Z20
+	VPSHUFB    Z17, Z5, Z17
+	VPSHUFB    Z18, Z7, Z18
+	VPSHUFB    Z19, Z6, Z19
+	VPSHUFB    Z20, Z8, Z20
+	VPTERNLOGD $0x96, Z18, Z17, Z13
+	VPTERNLOGD $0x96, Z20, Z19, Z13
+	VPXORQ     Z13, Z14, Z14
+	VPSRLQ     $0x04, Z16, Z18
+	VPANDQ     Z0, Z16, Z17
+	VPANDQ     Z0, Z18, Z18
+	VSHUFI64X2 $0x4e, Z17, Z17, Z19
+	VSHUFI64X2 $0x4e, Z18, Z18, Z20
+	VPSHUFB    Z17, Z9, Z17
+	VPSHUFB    Z18, Z11, Z18
+	VPSHUFB    Z19, Z10, Z19
+	VPSHUFB    Z20, Z12, Z20
+	VPTERNLOGD $0x96, Z18, Z17, Z15
+	VPTERNLOGD $0x96, Z20, Z19, Z15
+	VPXORQ     Z15, Z16, Z16
+	VMOVDQU64  Z13, (R8)
+	VMOVDQU64  Z14, (R9)
+	VMOVDQU64  Z15, (R10)
+	VMOVDQU64  Z16, (DI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	ADDQ       $0x40, DI
+	SUBQ       $0x40, AX
+	JNZ        chFFT4Out_avx512_ggg_loop
+	VZEROUPPER
+	RET
+
+// func chFFT8_avx512(buf []byte, dist int, tw uint64, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chFFT8_avx512(SB), NOSPLIT, $0-48
+	MOVQ            tbl+40(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVQ            tw+32(FP), CX
+	MOVBQZX         CL, DX
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, SI
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, DI
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, R8
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, R9
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	VBROADCASTI32X4 (AX)(DX*1), Z1
+	VBROADCASTI32X4 16(AX)(DX*1), Z2
+	SHLQ            $0x05, BX
+	VBROADCASTI32X4 (AX)(BX*1), Z3
+	VBROADCASTI32X4 16(AX)(BX*1), Z4
+	SHLQ            $0x05, SI
+	VBROADCASTI32X4 (AX)(SI*1), Z5
+	VBROADCASTI32X4 16(AX)(SI*1), Z6
+	SHLQ            $0x05, DI
+	VBROADCASTI32X4 (AX)(DI*1), Z7
+	VBROADCASTI32X4 16(AX)(DI*1), Z8
+	SHLQ            $0x05, R8
+	VBROADCASTI32X4 (AX)(R8*1), Z9
+	VBROADCASTI32X4 16(AX)(R8*1), Z10
+	SHLQ            $0x05, R9
+	VBROADCASTI32X4 (AX)(R9*1), Z11
+	VBROADCASTI32X4 16(AX)(R9*1), Z12
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z13
+	VBROADCASTI32X4 16(AX)(CX*1), Z14
+	MOVQ            dist+24(FP), AX
+	MOVQ            buf_base+0(FP), CX
+	LEAQ            (CX)(AX*1), DX
+	LEAQ            (DX)(AX*1), BX
+	LEAQ            (BX)(AX*1), SI
+	LEAQ            (SI)(AX*1), DI
+	LEAQ            (DI)(AX*1), R8
+	LEAQ            (R8)(AX*1), R9
+	LEAQ            (R9)(AX*1), R10
+
+chFFT8_avx512_loop:
+	VMOVDQU64  (CX), Z15
+	VMOVDQU64  (DX), Z16
+	VMOVDQU64  (BX), Z17
+	VMOVDQU64  (SI), Z18
+	VMOVDQU64  (DI), Z19
+	VMOVDQU64  (R8), Z20
+	VMOVDQU64  (R9), Z21
+	VMOVDQU64  (R10), Z22
+	VPSRLQ     $0x04, Z19, Z24
+	VPANDQ     Z0, Z19, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z1, Z23
+	VPSHUFB    Z24, Z2, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z15
+	VPXORQ     Z15, Z19, Z19
+	VPSRLQ     $0x04, Z20, Z24
+	VPANDQ     Z0, Z20, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z1, Z23
+	VPSHUFB    Z24, Z2, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z16
+	VPXORQ     Z16, Z20, Z20
+	VPSRLQ     $0x04, Z21, Z24
+	VPANDQ     Z0, Z21, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z1, Z23
+	VPSHUFB    Z24, Z2, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z17
+	VPXORQ     Z17, Z21, Z21
+	VPSRLQ     $0x04, Z22, Z24
+	VPANDQ     Z0, Z22, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z1, Z23
+	VPSHUFB    Z24, Z2, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z18
+	VPXORQ     Z18, Z22, Z22
+	VPSRLQ     $0x04, Z17, Z24
+	VPANDQ     Z0, Z17, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z3, Z23
+	VPSHUFB    Z24, Z4, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z15
+	VPXORQ     Z15, Z17, Z17
+	VPSRLQ     $0x04, Z18, Z24
+	VPANDQ     Z0, Z18, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z3, Z23
+	VPSHUFB    Z24, Z4, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z16
+	VPXORQ     Z16, Z18, Z18
+	VPSRLQ     $0x04, Z21, Z24
+	VPANDQ     Z0, Z21, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z5, Z23
+	VPSHUFB    Z24, Z6, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z19
+	VPXORQ     Z19, Z21, Z21
+	VPSRLQ     $0x04, Z22, Z24
+	VPANDQ     Z0, Z22, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z5, Z23
+	VPSHUFB    Z24, Z6, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z20
+	VPXORQ     Z20, Z22, Z22
+	VPSRLQ     $0x04, Z16, Z24
+	VPANDQ     Z0, Z16, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z7, Z23
+	VPSHUFB    Z24, Z8, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z15
+	VPXORQ     Z15, Z16, Z16
+	VPSRLQ     $0x04, Z18, Z24
+	VPANDQ     Z0, Z18, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z9, Z23
+	VPSHUFB    Z24, Z10, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z17
+	VPXORQ     Z17, Z18, Z18
+	VPSRLQ     $0x04, Z20, Z24
+	VPANDQ     Z0, Z20, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z11, Z23
+	VPSHUFB    Z24, Z12, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z19
+	VPXORQ     Z19, Z20, Z20
+	VPSRLQ     $0x04, Z22, Z24
+	VPANDQ     Z0, Z22, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z13, Z23
+	VPSHUFB    Z24, Z14, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z21
+	VPXORQ     Z21, Z22, Z22
+	VMOVDQU64  Z15, (CX)
+	VMOVDQU64  Z16, (DX)
+	VMOVDQU64  Z17, (BX)
+	VMOVDQU64  Z18, (SI)
+	VMOVDQU64  Z19, (DI)
+	VMOVDQU64  Z20, (R8)
+	VMOVDQU64  Z21, (R9)
+	VMOVDQU64  Z22, (R10)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, DI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	SUBQ       $0x40, AX
+	JNZ        chFFT8_avx512_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT8_avx512(buf []byte, dist int, tw uint64, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chIFFT8_avx512(SB), NOSPLIT, $0-48
+	MOVQ            tbl+40(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVQ            tw+32(FP), CX
+	MOVBQZX         CL, DX
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, SI
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, DI
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, R8
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, R9
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	VBROADCASTI32X4 (AX)(DX*1), Z1
+	VBROADCASTI32X4 16(AX)(DX*1), Z2
+	SHLQ            $0x05, BX
+	VBROADCASTI32X4 (AX)(BX*1), Z3
+	VBROADCASTI32X4 16(AX)(BX*1), Z4
+	SHLQ            $0x05, SI
+	VBROADCASTI32X4 (AX)(SI*1), Z5
+	VBROADCASTI32X4 16(AX)(SI*1), Z6
+	SHLQ            $0x05, DI
+	VBROADCASTI32X4 (AX)(DI*1), Z7
+	VBROADCASTI32X4 16(AX)(DI*1), Z8
+	SHLQ            $0x05, R8
+	VBROADCASTI32X4 (AX)(R8*1), Z9
+	VBROADCASTI32X4 16(AX)(R8*1), Z10
+	SHLQ            $0x05, R9
+	VBROADCASTI32X4 (AX)(R9*1), Z11
+	VBROADCASTI32X4 16(AX)(R9*1), Z12
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z13
+	VBROADCASTI32X4 16(AX)(CX*1), Z14
+	MOVQ            dist+24(FP), AX
+	MOVQ            buf_base+0(FP), CX
+	LEAQ            (CX)(AX*1), DX
+	LEAQ            (DX)(AX*1), BX
+	LEAQ            (BX)(AX*1), SI
+	LEAQ            (SI)(AX*1), DI
+	LEAQ            (DI)(AX*1), R8
+	LEAQ            (R8)(AX*1), R9
+	LEAQ            (R9)(AX*1), R10
+
+chIFFT8_avx512_loop:
+	VMOVDQU64  (CX), Z15
+	VMOVDQU64  (DX), Z16
+	VMOVDQU64  (BX), Z17
+	VMOVDQU64  (SI), Z18
+	VMOVDQU64  (DI), Z19
+	VMOVDQU64  (R8), Z20
+	VMOVDQU64  (R9), Z21
+	VMOVDQU64  (R10), Z22
+	VPXORQ     Z21, Z22, Z22
+	VPSRLQ     $0x04, Z22, Z24
+	VPANDQ     Z0, Z22, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z13, Z23
+	VPSHUFB    Z24, Z14, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z21
+	VPXORQ     Z19, Z20, Z20
+	VPSRLQ     $0x04, Z20, Z24
+	VPANDQ     Z0, Z20, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z11, Z23
+	VPSHUFB    Z24, Z12, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z19
+	VPXORQ     Z17, Z18, Z18
+	VPSRLQ     $0x04, Z18, Z24
+	VPANDQ     Z0, Z18, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z9, Z23
+	VPSHUFB    Z24, Z10, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z17
+	VPXORQ     Z15, Z16, Z16
+	VPSRLQ     $0x04, Z16, Z24
+	VPANDQ     Z0, Z16, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z7, Z23
+	VPSHUFB    Z24, Z8, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z15
+	VPXORQ     Z20, Z22, Z22
+	VPSRLQ     $0x04, Z22, Z24
+	VPANDQ     Z0, Z22, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z5, Z23
+	VPSHUFB    Z24, Z6, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z20
+	VPXORQ     Z19, Z21, Z21
+	VPSRLQ     $0x04, Z21, Z24
+	VPANDQ     Z0, Z21, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z5, Z23
+	VPSHUFB    Z24, Z6, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z19
+	VPXORQ     Z16, Z18, Z18
+	VPSRLQ     $0x04, Z18, Z24
+	VPANDQ     Z0, Z18, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z3, Z23
+	VPSHUFB    Z24, Z4, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z16
+	VPXORQ     Z15, Z17, Z17
+	VPSRLQ     $0x04, Z17, Z24
+	VPANDQ     Z0, Z17, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z3, Z23
+	VPSHUFB    Z24, Z4, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z15
+	VPXORQ     Z18, Z22, Z22
+	VPSRLQ     $0x04, Z22, Z24
+	VPANDQ     Z0, Z22, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z1, Z23
+	VPSHUFB    Z24, Z2, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z18
+	VPXORQ     Z17, Z21, Z21
+	VPSRLQ     $0x04, Z21, Z24
+	VPANDQ     Z0, Z21, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z1, Z23
+	VPSHUFB    Z24, Z2, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z17
+	VPXORQ     Z16, Z20, Z20
+	VPSRLQ     $0x04, Z20, Z24
+	VPANDQ     Z0, Z20, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z1, Z23
+	VPSHUFB    Z24, Z2, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z16
+	VPXORQ     Z15, Z19, Z19
+	VPSRLQ     $0x04, Z19, Z24
+	VPANDQ     Z0, Z19, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z1, Z23
+	VPSHUFB    Z24, Z2, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z15
+	VMOVDQU64  Z15, (CX)
+	VMOVDQU64  Z16, (DX)
+	VMOVDQU64  Z17, (BX)
+	VMOVDQU64  Z18, (SI)
+	VMOVDQU64  Z19, (DI)
+	VMOVDQU64  Z20, (R8)
+	VMOVDQU64  Z21, (R9)
+	VMOVDQU64  Z22, (R10)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, DI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	SUBQ       $0x40, AX
+	JNZ        chIFFT8_avx512_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT8Acc_avx512(buf []byte, acc []byte, dist int, tw uint64, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chIFFT8Acc_avx512(SB), NOSPLIT, $0-72
+	MOVQ            tbl+64(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVQ            tw+56(FP), CX
+	MOVBQZX         CL, DX
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, SI
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, DI
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, R8
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, R9
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	VBROADCASTI32X4 (AX)(DX*1), Z1
+	VBROADCASTI32X4 16(AX)(DX*1), Z2
+	SHLQ            $0x05, BX
+	VBROADCASTI32X4 (AX)(BX*1), Z3
+	VBROADCASTI32X4 16(AX)(BX*1), Z4
+	SHLQ            $0x05, SI
+	VBROADCASTI32X4 (AX)(SI*1), Z5
+	VBROADCASTI32X4 16(AX)(SI*1), Z6
+	SHLQ            $0x05, DI
+	VBROADCASTI32X4 (AX)(DI*1), Z7
+	VBROADCASTI32X4 16(AX)(DI*1), Z8
+	SHLQ            $0x05, R8
+	VBROADCASTI32X4 (AX)(R8*1), Z9
+	VBROADCASTI32X4 16(AX)(R8*1), Z10
+	SHLQ            $0x05, R9
+	VBROADCASTI32X4 (AX)(R9*1), Z11
+	VBROADCASTI32X4 16(AX)(R9*1), Z12
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z13
+	VBROADCASTI32X4 16(AX)(CX*1), Z14
+	MOVQ            dist+48(FP), AX
+	MOVQ            buf_base+0(FP), CX
+	MOVQ            acc_base+24(FP), DX
+	SUBQ            CX, DX
+	LEAQ            (CX)(AX*1), BX
+	LEAQ            (BX)(AX*1), SI
+	LEAQ            (SI)(AX*1), DI
+	LEAQ            (DI)(AX*1), R8
+	LEAQ            (R8)(AX*1), R9
+	LEAQ            (R9)(AX*1), R10
+	LEAQ            (R10)(AX*1), R11
+
+chIFFT8Acc_avx512_loop:
+	VMOVDQU64  (CX), Z15
+	VMOVDQU64  (BX), Z16
+	VMOVDQU64  (SI), Z17
+	VMOVDQU64  (DI), Z18
+	VMOVDQU64  (R8), Z19
+	VMOVDQU64  (R9), Z20
+	VMOVDQU64  (R10), Z21
+	VMOVDQU64  (R11), Z22
+	VPXORQ     Z21, Z22, Z22
+	VPSRLQ     $0x04, Z22, Z24
+	VPANDQ     Z0, Z22, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z13, Z23
+	VPSHUFB    Z24, Z14, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z21
+	VPXORQ     Z19, Z20, Z20
+	VPSRLQ     $0x04, Z20, Z24
+	VPANDQ     Z0, Z20, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z11, Z23
+	VPSHUFB    Z24, Z12, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z19
+	VPXORQ     Z17, Z18, Z18
+	VPSRLQ     $0x04, Z18, Z24
+	VPANDQ     Z0, Z18, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z9, Z23
+	VPSHUFB    Z24, Z10, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z17
+	VPXORQ     Z15, Z16, Z16
+	VPSRLQ     $0x04, Z16, Z24
+	VPANDQ     Z0, Z16, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z7, Z23
+	VPSHUFB    Z24, Z8, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z15
+	VPXORQ     Z20, Z22, Z22
+	VPSRLQ     $0x04, Z22, Z24
+	VPANDQ     Z0, Z22, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z5, Z23
+	VPSHUFB    Z24, Z6, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z20
+	VPXORQ     Z19, Z21, Z21
+	VPSRLQ     $0x04, Z21, Z24
+	VPANDQ     Z0, Z21, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z5, Z23
+	VPSHUFB    Z24, Z6, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z19
+	VPXORQ     Z16, Z18, Z18
+	VPSRLQ     $0x04, Z18, Z24
+	VPANDQ     Z0, Z18, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z3, Z23
+	VPSHUFB    Z24, Z4, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z16
+	VPXORQ     Z15, Z17, Z17
+	VPSRLQ     $0x04, Z17, Z24
+	VPANDQ     Z0, Z17, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z3, Z23
+	VPSHUFB    Z24, Z4, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z15
+	VPXORQ     Z18, Z22, Z22
+	VPSRLQ     $0x04, Z22, Z24
+	VPANDQ     Z0, Z22, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z1, Z23
+	VPSHUFB    Z24, Z2, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z18
+	VPXORQ     Z17, Z21, Z21
+	VPSRLQ     $0x04, Z21, Z24
+	VPANDQ     Z0, Z21, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z1, Z23
+	VPSHUFB    Z24, Z2, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z17
+	VPXORQ     Z16, Z20, Z20
+	VPSRLQ     $0x04, Z20, Z24
+	VPANDQ     Z0, Z20, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z1, Z23
+	VPSHUFB    Z24, Z2, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z16
+	VPXORQ     Z15, Z19, Z19
+	VPSRLQ     $0x04, Z19, Z24
+	VPANDQ     Z0, Z19, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z1, Z23
+	VPSHUFB    Z24, Z2, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z15
+	VPXORQ     (CX)(DX*1), Z15, Z15
+	VMOVDQU64  Z15, (CX)(DX*1)
+	VPXORQ     (BX)(DX*1), Z16, Z16
+	VMOVDQU64  Z16, (BX)(DX*1)
+	VPXORQ     (SI)(DX*1), Z17, Z17
+	VMOVDQU64  Z17, (SI)(DX*1)
+	VPXORQ     (DI)(DX*1), Z18, Z18
+	VMOVDQU64  Z18, (DI)(DX*1)
+	VPXORQ     (R8)(DX*1), Z19, Z19
+	VMOVDQU64  Z19, (R8)(DX*1)
+	VPXORQ     (R9)(DX*1), Z20, Z20
+	VMOVDQU64  Z20, (R9)(DX*1)
+	VPXORQ     (R10)(DX*1), Z21, Z21
+	VMOVDQU64  Z21, (R10)(DX*1)
+	VPXORQ     (R11)(DX*1), Z22, Z22
+	VMOVDQU64  Z22, (R11)(DX*1)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, DI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	ADDQ       $0x40, R11
+	SUBQ       $0x40, AX
+	JNZ        chIFFT8Acc_avx512_loop
+	VZEROUPPER
+	RET
+
+// func chFFT8Oop_avx512(buf []byte, dst []byte, dist int, tw uint64, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chFFT8Oop_avx512(SB), NOSPLIT, $0-72
+	MOVQ            tbl+64(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVQ            tw+56(FP), CX
+	MOVBQZX         CL, DX
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, SI
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, DI
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, R8
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, R9
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	VBROADCASTI32X4 (AX)(DX*1), Z1
+	VBROADCASTI32X4 16(AX)(DX*1), Z2
+	SHLQ            $0x05, BX
+	VBROADCASTI32X4 (AX)(BX*1), Z3
+	VBROADCASTI32X4 16(AX)(BX*1), Z4
+	SHLQ            $0x05, SI
+	VBROADCASTI32X4 (AX)(SI*1), Z5
+	VBROADCASTI32X4 16(AX)(SI*1), Z6
+	SHLQ            $0x05, DI
+	VBROADCASTI32X4 (AX)(DI*1), Z7
+	VBROADCASTI32X4 16(AX)(DI*1), Z8
+	SHLQ            $0x05, R8
+	VBROADCASTI32X4 (AX)(R8*1), Z9
+	VBROADCASTI32X4 16(AX)(R8*1), Z10
+	SHLQ            $0x05, R9
+	VBROADCASTI32X4 (AX)(R9*1), Z11
+	VBROADCASTI32X4 16(AX)(R9*1), Z12
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z13
+	VBROADCASTI32X4 16(AX)(CX*1), Z14
+	MOVQ            dist+48(FP), AX
+	MOVQ            buf_base+0(FP), CX
+	MOVQ            dst_base+24(FP), DX
+	SUBQ            CX, DX
+	LEAQ            (CX)(AX*1), BX
+	LEAQ            (BX)(AX*1), SI
+	LEAQ            (SI)(AX*1), DI
+	LEAQ            (DI)(AX*1), R8
+	LEAQ            (R8)(AX*1), R9
+	LEAQ            (R9)(AX*1), R10
+	LEAQ            (R10)(AX*1), R11
+
+chFFT8Oop_avx512_loop:
+	VMOVDQU64  (CX), Z15
+	VMOVDQU64  (BX), Z16
+	VMOVDQU64  (SI), Z17
+	VMOVDQU64  (DI), Z18
+	VMOVDQU64  (R8), Z19
+	VMOVDQU64  (R9), Z20
+	VMOVDQU64  (R10), Z21
+	VMOVDQU64  (R11), Z22
+	VPSRLQ     $0x04, Z19, Z24
+	VPANDQ     Z0, Z19, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z1, Z23
+	VPSHUFB    Z24, Z2, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z15
+	VPXORQ     Z15, Z19, Z19
+	VPSRLQ     $0x04, Z20, Z24
+	VPANDQ     Z0, Z20, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z1, Z23
+	VPSHUFB    Z24, Z2, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z16
+	VPXORQ     Z16, Z20, Z20
+	VPSRLQ     $0x04, Z21, Z24
+	VPANDQ     Z0, Z21, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z1, Z23
+	VPSHUFB    Z24, Z2, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z17
+	VPXORQ     Z17, Z21, Z21
+	VPSRLQ     $0x04, Z22, Z24
+	VPANDQ     Z0, Z22, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z1, Z23
+	VPSHUFB    Z24, Z2, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z18
+	VPXORQ     Z18, Z22, Z22
+	VPSRLQ     $0x04, Z17, Z24
+	VPANDQ     Z0, Z17, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z3, Z23
+	VPSHUFB    Z24, Z4, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z15
+	VPXORQ     Z15, Z17, Z17
+	VPSRLQ     $0x04, Z18, Z24
+	VPANDQ     Z0, Z18, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z3, Z23
+	VPSHUFB    Z24, Z4, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z16
+	VPXORQ     Z16, Z18, Z18
+	VPSRLQ     $0x04, Z21, Z24
+	VPANDQ     Z0, Z21, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z5, Z23
+	VPSHUFB    Z24, Z6, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z19
+	VPXORQ     Z19, Z21, Z21
+	VPSRLQ     $0x04, Z22, Z24
+	VPANDQ     Z0, Z22, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z5, Z23
+	VPSHUFB    Z24, Z6, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z20
+	VPXORQ     Z20, Z22, Z22
+	VPSRLQ     $0x04, Z16, Z24
+	VPANDQ     Z0, Z16, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z7, Z23
+	VPSHUFB    Z24, Z8, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z15
+	VPXORQ     Z15, Z16, Z16
+	VPSRLQ     $0x04, Z18, Z24
+	VPANDQ     Z0, Z18, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z9, Z23
+	VPSHUFB    Z24, Z10, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z17
+	VPXORQ     Z17, Z18, Z18
+	VPSRLQ     $0x04, Z20, Z24
+	VPANDQ     Z0, Z20, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z11, Z23
+	VPSHUFB    Z24, Z12, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z19
+	VPXORQ     Z19, Z20, Z20
+	VPSRLQ     $0x04, Z22, Z24
+	VPANDQ     Z0, Z22, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z13, Z23
+	VPSHUFB    Z24, Z14, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z21
+	VPXORQ     Z21, Z22, Z22
+	VMOVDQU64  Z15, (CX)(DX*1)
+	VMOVDQU64  Z16, (BX)(DX*1)
+	VMOVDQU64  Z17, (SI)(DX*1)
+	VMOVDQU64  Z18, (DI)(DX*1)
+	VMOVDQU64  Z19, (R8)(DX*1)
+	VMOVDQU64  Z20, (R9)(DX*1)
+	VMOVDQU64  Z21, (R10)(DX*1)
+	VMOVDQU64  Z22, (R11)(DX*1)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, DI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	ADDQ       $0x40, R11
+	SUBQ       $0x40, AX
+	JNZ        chFFT8Oop_avx512_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT8In_avx512(dst []byte, src [][]byte, n int, tw uint64, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chIFFT8In_avx512(SB), NOSPLIT, $0-72
+	MOVQ            tbl+64(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVQ            tw+56(FP), CX
+	MOVBQZX         CL, DX
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, SI
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, DI
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, R8
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, R9
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	VBROADCASTI32X4 (AX)(DX*1), Z1
+	VBROADCASTI32X4 16(AX)(DX*1), Z2
+	SHLQ            $0x05, BX
+	VBROADCASTI32X4 (AX)(BX*1), Z3
+	VBROADCASTI32X4 16(AX)(BX*1), Z4
+	SHLQ            $0x05, SI
+	VBROADCASTI32X4 (AX)(SI*1), Z5
+	VBROADCASTI32X4 16(AX)(SI*1), Z6
+	SHLQ            $0x05, DI
+	VBROADCASTI32X4 (AX)(DI*1), Z7
+	VBROADCASTI32X4 16(AX)(DI*1), Z8
+	SHLQ            $0x05, R8
+	VBROADCASTI32X4 (AX)(R8*1), Z9
+	VBROADCASTI32X4 16(AX)(R8*1), Z10
+	SHLQ            $0x05, R9
+	VBROADCASTI32X4 (AX)(R9*1), Z11
+	VBROADCASTI32X4 16(AX)(R9*1), Z12
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z13
+	VBROADCASTI32X4 16(AX)(CX*1), Z14
+	MOVQ            n+48(FP), AX
+	MOVQ            src_base+24(FP), CX
+	MOVQ            (CX), DX
+	MOVQ            24(CX), BX
+	MOVQ            48(CX), SI
+	MOVQ            72(CX), DI
+	MOVQ            96(CX), R8
+	MOVQ            120(CX), R9
+	MOVQ            144(CX), R10
+	MOVQ            168(CX), CX
+	MOVQ            dst_base+0(FP), R11
+	MOVQ            AX, R12
+	LEAQ            (R11)(R12*2), R13
+	ADDQ            R12, R13
+	LEAQ            (R13)(R12*2), R14
+	ADDQ            R12, R14
+
+chIFFT8In_avx512_loop:
+	VMOVDQU64  (DX), Z15
+	VMOVDQU64  (BX), Z16
+	VMOVDQU64  (SI), Z17
+	VMOVDQU64  (DI), Z18
+	VMOVDQU64  (R8), Z19
+	VMOVDQU64  (R9), Z20
+	VMOVDQU64  (R10), Z21
+	VMOVDQU64  (CX), Z22
+	VPXORQ     Z21, Z22, Z22
+	VPSRLQ     $0x04, Z22, Z24
+	VPANDQ     Z0, Z22, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z13, Z23
+	VPSHUFB    Z24, Z14, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z21
+	VPXORQ     Z19, Z20, Z20
+	VPSRLQ     $0x04, Z20, Z24
+	VPANDQ     Z0, Z20, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z11, Z23
+	VPSHUFB    Z24, Z12, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z19
+	VPXORQ     Z17, Z18, Z18
+	VPSRLQ     $0x04, Z18, Z24
+	VPANDQ     Z0, Z18, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z9, Z23
+	VPSHUFB    Z24, Z10, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z17
+	VPXORQ     Z15, Z16, Z16
+	VPSRLQ     $0x04, Z16, Z24
+	VPANDQ     Z0, Z16, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z7, Z23
+	VPSHUFB    Z24, Z8, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z15
+	VPXORQ     Z20, Z22, Z22
+	VPSRLQ     $0x04, Z22, Z24
+	VPANDQ     Z0, Z22, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z5, Z23
+	VPSHUFB    Z24, Z6, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z20
+	VPXORQ     Z19, Z21, Z21
+	VPSRLQ     $0x04, Z21, Z24
+	VPANDQ     Z0, Z21, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z5, Z23
+	VPSHUFB    Z24, Z6, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z19
+	VPXORQ     Z16, Z18, Z18
+	VPSRLQ     $0x04, Z18, Z24
+	VPANDQ     Z0, Z18, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z3, Z23
+	VPSHUFB    Z24, Z4, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z16
+	VPXORQ     Z15, Z17, Z17
+	VPSRLQ     $0x04, Z17, Z24
+	VPANDQ     Z0, Z17, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z3, Z23
+	VPSHUFB    Z24, Z4, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z15
+	VPXORQ     Z18, Z22, Z22
+	VPSRLQ     $0x04, Z22, Z24
+	VPANDQ     Z0, Z22, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z1, Z23
+	VPSHUFB    Z24, Z2, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z18
+	VPXORQ     Z17, Z21, Z21
+	VPSRLQ     $0x04, Z21, Z24
+	VPANDQ     Z0, Z21, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z1, Z23
+	VPSHUFB    Z24, Z2, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z17
+	VPXORQ     Z16, Z20, Z20
+	VPSRLQ     $0x04, Z20, Z24
+	VPANDQ     Z0, Z20, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z1, Z23
+	VPSHUFB    Z24, Z2, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z16
+	VPXORQ     Z15, Z19, Z19
+	VPSRLQ     $0x04, Z19, Z24
+	VPANDQ     Z0, Z19, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z1, Z23
+	VPSHUFB    Z24, Z2, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z15
+	VMOVDQU64  Z15, (R11)
+	VMOVDQU64  Z16, (R11)(R12*1)
+	VMOVDQU64  Z17, (R11)(R12*2)
+	VMOVDQU64  Z18, (R13)
+	VMOVDQU64  Z19, (R11)(R12*4)
+	VMOVDQU64  Z20, (R13)(R12*2)
+	VMOVDQU64  Z21, (R14)
+	VMOVDQU64  Z22, (R14)(R12*1)
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, DI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, R11
+	ADDQ       $0x40, R13
+	ADDQ       $0x40, R14
+	SUBQ       $0x40, AX
+	JNZ        chIFFT8In_avx512_loop
+	VZEROUPPER
+	RET
+
+// func chFFT8Out_avx512(src []byte, dst [][]byte, n int, tw uint64, tbl *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, SSE2
+TEXT ·chFFT8Out_avx512(SB), NOSPLIT, $0-72
+	MOVQ            tbl+64(FP), AX
+	MOVQ            $0x0000000f, CX
+	MOVQ            CX, X0
+	VPBROADCASTB    X0, Z0
+	MOVQ            tw+56(FP), CX
+	MOVBQZX         CL, DX
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, BX
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, SI
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, DI
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, R8
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, R9
+	SHRQ            $0x08, CX
+	MOVBQZX         CL, CX
+	SHLQ            $0x05, DX
+	VBROADCASTI32X4 (AX)(DX*1), Z1
+	VBROADCASTI32X4 16(AX)(DX*1), Z2
+	SHLQ            $0x05, BX
+	VBROADCASTI32X4 (AX)(BX*1), Z3
+	VBROADCASTI32X4 16(AX)(BX*1), Z4
+	SHLQ            $0x05, SI
+	VBROADCASTI32X4 (AX)(SI*1), Z5
+	VBROADCASTI32X4 16(AX)(SI*1), Z6
+	SHLQ            $0x05, DI
+	VBROADCASTI32X4 (AX)(DI*1), Z7
+	VBROADCASTI32X4 16(AX)(DI*1), Z8
+	SHLQ            $0x05, R8
+	VBROADCASTI32X4 (AX)(R8*1), Z9
+	VBROADCASTI32X4 16(AX)(R8*1), Z10
+	SHLQ            $0x05, R9
+	VBROADCASTI32X4 (AX)(R9*1), Z11
+	VBROADCASTI32X4 16(AX)(R9*1), Z12
+	SHLQ            $0x05, CX
+	VBROADCASTI32X4 (AX)(CX*1), Z13
+	VBROADCASTI32X4 16(AX)(CX*1), Z14
+	MOVQ            n+48(FP), AX
+	MOVQ            src_base+0(FP), CX
+	MOVQ            AX, DX
+	LEAQ            (CX)(DX*2), BX
+	ADDQ            DX, BX
+	LEAQ            (BX)(DX*2), SI
+	ADDQ            DX, SI
+	MOVQ            dst_base+24(FP), DI
+	MOVQ            (DI), R8
+	MOVQ            24(DI), R9
+	MOVQ            48(DI), R10
+	MOVQ            72(DI), R11
+	MOVQ            96(DI), R12
+	MOVQ            120(DI), R13
+	MOVQ            144(DI), R14
+	MOVQ            168(DI), DI
+
+chFFT8Out_avx512_loop:
+	VMOVDQU64  (CX), Z15
+	VMOVDQU64  (CX)(DX*1), Z16
+	VMOVDQU64  (CX)(DX*2), Z17
+	VMOVDQU64  (BX), Z18
+	VMOVDQU64  (CX)(DX*4), Z19
+	VMOVDQU64  (BX)(DX*2), Z20
+	VMOVDQU64  (SI), Z21
+	VMOVDQU64  (SI)(DX*1), Z22
+	VPSRLQ     $0x04, Z19, Z24
+	VPANDQ     Z0, Z19, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z1, Z23
+	VPSHUFB    Z24, Z2, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z15
+	VPXORQ     Z15, Z19, Z19
+	VPSRLQ     $0x04, Z20, Z24
+	VPANDQ     Z0, Z20, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z1, Z23
+	VPSHUFB    Z24, Z2, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z16
+	VPXORQ     Z16, Z20, Z20
+	VPSRLQ     $0x04, Z21, Z24
+	VPANDQ     Z0, Z21, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z1, Z23
+	VPSHUFB    Z24, Z2, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z17
+	VPXORQ     Z17, Z21, Z21
+	VPSRLQ     $0x04, Z22, Z24
+	VPANDQ     Z0, Z22, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z1, Z23
+	VPSHUFB    Z24, Z2, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z18
+	VPXORQ     Z18, Z22, Z22
+	VPSRLQ     $0x04, Z17, Z24
+	VPANDQ     Z0, Z17, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z3, Z23
+	VPSHUFB    Z24, Z4, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z15
+	VPXORQ     Z15, Z17, Z17
+	VPSRLQ     $0x04, Z18, Z24
+	VPANDQ     Z0, Z18, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z3, Z23
+	VPSHUFB    Z24, Z4, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z16
+	VPXORQ     Z16, Z18, Z18
+	VPSRLQ     $0x04, Z21, Z24
+	VPANDQ     Z0, Z21, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z5, Z23
+	VPSHUFB    Z24, Z6, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z19
+	VPXORQ     Z19, Z21, Z21
+	VPSRLQ     $0x04, Z22, Z24
+	VPANDQ     Z0, Z22, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z5, Z23
+	VPSHUFB    Z24, Z6, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z20
+	VPXORQ     Z20, Z22, Z22
+	VPSRLQ     $0x04, Z16, Z24
+	VPANDQ     Z0, Z16, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z7, Z23
+	VPSHUFB    Z24, Z8, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z15
+	VPXORQ     Z15, Z16, Z16
+	VPSRLQ     $0x04, Z18, Z24
+	VPANDQ     Z0, Z18, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z9, Z23
+	VPSHUFB    Z24, Z10, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z17
+	VPXORQ     Z17, Z18, Z18
+	VPSRLQ     $0x04, Z20, Z24
+	VPANDQ     Z0, Z20, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z11, Z23
+	VPSHUFB    Z24, Z12, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z19
+	VPXORQ     Z19, Z20, Z20
+	VPSRLQ     $0x04, Z22, Z24
+	VPANDQ     Z0, Z22, Z23
+	VPANDQ     Z0, Z24, Z24
+	VPSHUFB    Z23, Z13, Z23
+	VPSHUFB    Z24, Z14, Z24
+	VPTERNLOGD $0x96, Z24, Z23, Z21
+	VPXORQ     Z21, Z22, Z22
+	VMOVDQU64  Z15, (R8)
+	VMOVDQU64  Z16, (R9)
+	VMOVDQU64  Z17, (R10)
+	VMOVDQU64  Z18, (R11)
+	VMOVDQU64  Z19, (R12)
+	VMOVDQU64  Z20, (R13)
+	VMOVDQU64  Z21, (R14)
+	VMOVDQU64  Z22, (DI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	ADDQ       $0x40, R11
+	ADDQ       $0x40, R12
+	ADDQ       $0x40, R13
+	ADDQ       $0x40, R14
+	ADDQ       $0x40, DI
+	SUBQ       $0x40, AX
+	JNZ        chFFT8Out_avx512_loop
+	VZEROUPPER
+	RET
+
+// func chXorMul_gfni512_g(dst []byte, src []byte, t uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chXorMul_gfni512_g(SB), NOSPLIT, $0-64
+	// chXorMul_gfni512_g sets dst = t·(dst ^ src)
+	MOVL         t+48(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Z0
+	MOVQ         DX, X1
+	VPBROADCASTB X1, Z1
+	MOVQ         AX, X2
+	VPBROADCASTB X2, Z2
+	VPXORQ       Z0, Z2, Z3
+	VINSERTI64X4 $0x01, Y2, Z0, Z0
+	VINSERTI64X4 $0x01, Y3, Z1, Z1
+	MOVQ         src_len+32(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         dst_base+0(FP), DX
+
+chXorMul_gfni512_g_loop:
+	VMOVDQU64  (CX), Z2
+	VPXORQ     (DX), Z2, Z2
+	VGF2P8MULB Z0, Z2, Z3
+	VSHUFI64X2 $0x4e, Z2, Z2, Z2
+	VGF2P8MULB Z1, Z2, Z2
+	VPXORQ     Z3, Z2, Z2
+	VMOVDQU64  Z2, (DX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	SUBQ       $0x40, AX
+	JNZ        chXorMul_gfni512_g_loop
+	VZEROUPPER
+	RET
+
+// func chMul_gfni512_s(dst []byte, src []byte, t uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chMul_gfni512_s(SB), NOSPLIT, $0-64
+	// chMul_gfni512_s sets dst = t·src. dst and src may be the same.
+	MOVL         t+48(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Z0
+	MOVQ         src_len+32(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         dst_base+0(FP), DX
+
+chMul_gfni512_s_loop:
+	VMOVDQU64  (CX), Z1
+	VGF2P8MULB Z0, Z1, Z1
+	VMOVDQU64  Z1, (DX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	SUBQ       $0x40, AX
+	JNZ        chMul_gfni512_s_loop
+	VZEROUPPER
+	RET
+
+// func chMulAdd_gfni512_s(dst []byte, src []byte, t uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chMulAdd_gfni512_s(SB), NOSPLIT, $0-64
+	// chMulAdd_gfni512_s sets dst ^= t·src
+	MOVL         t+48(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Z0
+	MOVQ         src_len+32(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         dst_base+0(FP), DX
+
+chMulAdd_gfni512_s_loop:
+	VMOVDQU64  (CX), Z1
+	VMOVDQU64  (DX), Z2
+	VGF2P8MULB Z0, Z1, Z1
+	VPXORQ     Z1, Z2, Z2
+	VMOVDQU64  Z2, (DX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	SUBQ       $0x40, AX
+	JNZ        chMulAdd_gfni512_s_loop
+	VZEROUPPER
+	RET
+
+// func chFFT2_gfni512_s(buf []byte, dist int, t uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chFFT2_gfni512_s(SB), NOSPLIT, $0-48
+	MOVL         t+32(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Z0
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+
+chFFT2_gfni512_s_loop:
+	VMOVDQU64  (CX), Z1
+	VMOVDQU64  (DX), Z2
+	VGF2P8MULB Z0, Z2, Z3
+	VPXORQ     Z3, Z1, Z1
+	VPXORQ     Z1, Z2, Z2
+	VMOVDQU64  Z1, (CX)
+	VMOVDQU64  Z2, (DX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	SUBQ       $0x40, AX
+	JNZ        chFFT2_gfni512_s_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT2_gfni512_s(buf []byte, dist int, t uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chIFFT2_gfni512_s(SB), NOSPLIT, $0-48
+	MOVL         t+32(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Z0
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+
+chIFFT2_gfni512_s_loop:
+	VMOVDQU64  (CX), Z1
+	VMOVDQU64  (DX), Z2
+	VPXORQ     Z1, Z2, Z2
+	VGF2P8MULB Z0, Z2, Z3
+	VPXORQ     Z3, Z1, Z1
+	VMOVDQU64  Z1, (CX)
+	VMOVDQU64  Z2, (DX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	SUBQ       $0x40, AX
+	JNZ        chIFFT2_gfni512_s_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT2In_gfni512_s(dst []byte, src [][]byte, n int, t uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chIFFT2In_gfni512_s(SB), NOSPLIT, $0-72
+	MOVL         t+56(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Z0
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         (CX), DX
+	MOVQ         24(CX), CX
+	MOVQ         dst_base+0(FP), BX
+	LEAQ         (BX)(AX*1), SI
+
+chIFFT2In_gfni512_s_loop:
+	VMOVDQU64  (DX), Z1
+	VMOVDQU64  (CX), Z2
+	VPXORQ     Z1, Z2, Z2
+	VGF2P8MULB Z0, Z2, Z3
+	VPXORQ     Z3, Z1, Z1
+	VMOVDQU64  Z1, (BX)
+	VMOVDQU64  Z2, (SI)
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chIFFT2In_gfni512_s_loop
+	VZEROUPPER
+	RET
+
+// func chFFT2Out_gfni512_s(src []byte, dst [][]byte, n int, t uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chFFT2Out_gfni512_s(SB), NOSPLIT, $0-72
+	MOVL         t+56(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Z0
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	MOVQ         dst_base+24(FP), BX
+	MOVQ         (BX), SI
+	MOVQ         24(BX), BX
+
+chFFT2Out_gfni512_s_loop:
+	VMOVDQU64  (CX), Z1
+	VMOVDQU64  (DX), Z2
+	VGF2P8MULB Z0, Z2, Z3
+	VPXORQ     Z3, Z1, Z1
+	VPXORQ     Z1, Z2, Z2
+	VMOVDQU64  Z1, (SI)
+	VMOVDQU64  Z2, (BX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, BX
+	SUBQ       $0x40, AX
+	JNZ        chFFT2Out_gfni512_s_loop
+	VZEROUPPER
+	RET
+
+// func chMul_gfni512_g(dst []byte, src []byte, t uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chMul_gfni512_g(SB), NOSPLIT, $0-64
+	// chMul_gfni512_g sets dst = t·src. dst and src may be the same.
+	MOVL         t+48(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Z0
+	MOVQ         DX, X1
+	VPBROADCASTB X1, Z1
+	MOVQ         AX, X2
+	VPBROADCASTB X2, Z2
+	VPXORQ       Z0, Z2, Z3
+	VINSERTI64X4 $0x01, Y2, Z0, Z0
+	VINSERTI64X4 $0x01, Y3, Z1, Z1
+	MOVQ         src_len+32(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         dst_base+0(FP), DX
+
+chMul_gfni512_g_loop:
+	VMOVDQU64  (CX), Z2
+	VGF2P8MULB Z0, Z2, Z3
+	VSHUFI64X2 $0x4e, Z2, Z2, Z2
+	VGF2P8MULB Z1, Z2, Z2
+	VPXORQ     Z3, Z2, Z2
+	VMOVDQU64  Z2, (DX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	SUBQ       $0x40, AX
+	JNZ        chMul_gfni512_g_loop
+	VZEROUPPER
+	RET
+
+// func chMulAdd_gfni512_g(dst []byte, src []byte, t uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chMulAdd_gfni512_g(SB), NOSPLIT, $0-64
+	// chMulAdd_gfni512_g sets dst ^= t·src
+	MOVL         t+48(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Z0
+	MOVQ         DX, X1
+	VPBROADCASTB X1, Z1
+	MOVQ         AX, X2
+	VPBROADCASTB X2, Z2
+	VPXORQ       Z0, Z2, Z3
+	VINSERTI64X4 $0x01, Y2, Z0, Z0
+	VINSERTI64X4 $0x01, Y3, Z1, Z1
+	MOVQ         src_len+32(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         dst_base+0(FP), DX
+
+chMulAdd_gfni512_g_loop:
+	VMOVDQU64  (CX), Z2
+	VMOVDQU64  (DX), Z3
+	VGF2P8MULB Z0, Z2, Z4
+	VSHUFI64X2 $0x4e, Z2, Z2, Z2
+	VGF2P8MULB Z1, Z2, Z2
+	VPTERNLOGD $0x96, Z2, Z4, Z3
+	VMOVDQU64  Z3, (DX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	SUBQ       $0x40, AX
+	JNZ        chMulAdd_gfni512_g_loop
+	VZEROUPPER
+	RET
+
+// func chFFT2_gfni512_g(buf []byte, dist int, t uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chFFT2_gfni512_g(SB), NOSPLIT, $0-48
+	MOVL         t+32(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Z0
+	MOVQ         DX, X1
+	VPBROADCASTB X1, Z1
+	MOVQ         AX, X2
+	VPBROADCASTB X2, Z2
+	VPXORQ       Z0, Z2, Z3
+	VINSERTI64X4 $0x01, Y2, Z0, Z0
+	VINSERTI64X4 $0x01, Y3, Z1, Z1
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+
+chFFT2_gfni512_g_loop:
+	VMOVDQU64  (CX), Z2
+	VMOVDQU64  (DX), Z3
+	VGF2P8MULB Z0, Z3, Z4
+	VSHUFI64X2 $0x4e, Z3, Z3, Z5
+	VGF2P8MULB Z1, Z5, Z5
+	VPTERNLOGD $0x96, Z5, Z4, Z2
+	VPXORQ     Z2, Z3, Z3
+	VMOVDQU64  Z2, (CX)
+	VMOVDQU64  Z3, (DX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	SUBQ       $0x40, AX
+	JNZ        chFFT2_gfni512_g_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT2_gfni512_g(buf []byte, dist int, t uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chIFFT2_gfni512_g(SB), NOSPLIT, $0-48
+	MOVL         t+32(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Z0
+	MOVQ         DX, X1
+	VPBROADCASTB X1, Z1
+	MOVQ         AX, X2
+	VPBROADCASTB X2, Z2
+	VPXORQ       Z0, Z2, Z3
+	VINSERTI64X4 $0x01, Y2, Z0, Z0
+	VINSERTI64X4 $0x01, Y3, Z1, Z1
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+
+chIFFT2_gfni512_g_loop:
+	VMOVDQU64  (CX), Z2
+	VMOVDQU64  (DX), Z3
+	VPXORQ     Z2, Z3, Z3
+	VGF2P8MULB Z0, Z3, Z4
+	VSHUFI64X2 $0x4e, Z3, Z3, Z5
+	VGF2P8MULB Z1, Z5, Z5
+	VPTERNLOGD $0x96, Z5, Z4, Z2
+	VMOVDQU64  Z2, (CX)
+	VMOVDQU64  Z3, (DX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	SUBQ       $0x40, AX
+	JNZ        chIFFT2_gfni512_g_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT2In_gfni512_g(dst []byte, src [][]byte, n int, t uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chIFFT2In_gfni512_g(SB), NOSPLIT, $0-72
+	MOVL         t+56(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Z0
+	MOVQ         DX, X1
+	VPBROADCASTB X1, Z1
+	MOVQ         AX, X2
+	VPBROADCASTB X2, Z2
+	VPXORQ       Z0, Z2, Z3
+	VINSERTI64X4 $0x01, Y2, Z0, Z0
+	VINSERTI64X4 $0x01, Y3, Z1, Z1
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         (CX), DX
+	MOVQ         24(CX), CX
+	MOVQ         dst_base+0(FP), BX
+	LEAQ         (BX)(AX*1), SI
+
+chIFFT2In_gfni512_g_loop:
+	VMOVDQU64  (DX), Z2
+	VMOVDQU64  (CX), Z3
+	VPXORQ     Z2, Z3, Z3
+	VGF2P8MULB Z0, Z3, Z4
+	VSHUFI64X2 $0x4e, Z3, Z3, Z5
+	VGF2P8MULB Z1, Z5, Z5
+	VPTERNLOGD $0x96, Z5, Z4, Z2
+	VMOVDQU64  Z2, (BX)
+	VMOVDQU64  Z3, (SI)
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chIFFT2In_gfni512_g_loop
+	VZEROUPPER
+	RET
+
+// func chFFT2Out_gfni512_g(src []byte, dst [][]byte, n int, t uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chFFT2Out_gfni512_g(SB), NOSPLIT, $0-72
+	MOVL         t+56(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Z0
+	MOVQ         DX, X1
+	VPBROADCASTB X1, Z1
+	MOVQ         AX, X2
+	VPBROADCASTB X2, Z2
+	VPXORQ       Z0, Z2, Z3
+	VINSERTI64X4 $0x01, Y2, Z0, Z0
+	VINSERTI64X4 $0x01, Y3, Z1, Z1
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	MOVQ         dst_base+24(FP), BX
+	MOVQ         (BX), SI
+	MOVQ         24(BX), BX
+
+chFFT2Out_gfni512_g_loop:
+	VMOVDQU64  (CX), Z2
+	VMOVDQU64  (DX), Z3
+	VGF2P8MULB Z0, Z3, Z4
+	VSHUFI64X2 $0x4e, Z3, Z3, Z5
+	VGF2P8MULB Z1, Z5, Z5
+	VPTERNLOGD $0x96, Z5, Z4, Z2
+	VPXORQ     Z2, Z3, Z3
+	VMOVDQU64  Z2, (SI)
+	VMOVDQU64  Z3, (BX)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, BX
+	SUBQ       $0x40, AX
+	JNZ        chFFT2Out_gfni512_g_loop
+	VZEROUPPER
+	RET
+
+// func chFFT4_gfni512_sss(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chFFT4_gfni512_sss(SB), NOSPLIT, $0-56
+	MOVL         a+32(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Z0
+	MOVL         b+36(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X1
+	VPBROADCASTB X1, Z1
+	MOVL         c+40(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X2
+	VPBROADCASTB X2, Z2
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+
+chFFT4_gfni512_sss_loop:
+	VMOVDQU64  (CX), Z3
+	VMOVDQU64  (DX), Z4
+	VMOVDQU64  (BX), Z5
+	VMOVDQU64  (SI), Z6
+	VGF2P8MULB Z0, Z5, Z7
+	VPXORQ     Z7, Z3, Z3
+	VPXORQ     Z3, Z5, Z5
+	VGF2P8MULB Z0, Z6, Z7
+	VPXORQ     Z7, Z4, Z4
+	VPXORQ     Z4, Z6, Z6
+	VGF2P8MULB Z1, Z4, Z7
+	VPXORQ     Z7, Z3, Z3
+	VPXORQ     Z3, Z4, Z4
+	VGF2P8MULB Z2, Z6, Z7
+	VPXORQ     Z7, Z5, Z5
+	VPXORQ     Z5, Z6, Z6
+	VMOVDQU64  Z3, (CX)
+	VMOVDQU64  Z4, (DX)
+	VMOVDQU64  Z5, (BX)
+	VMOVDQU64  Z6, (SI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chFFT4_gfni512_sss_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4_gfni512_sss(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chIFFT4_gfni512_sss(SB), NOSPLIT, $0-56
+	MOVL         a+32(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Z0
+	MOVL         b+36(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X1
+	VPBROADCASTB X1, Z1
+	MOVL         c+40(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X2
+	VPBROADCASTB X2, Z2
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+
+chIFFT4_gfni512_sss_loop:
+	VMOVDQU64  (CX), Z3
+	VMOVDQU64  (DX), Z4
+	VMOVDQU64  (BX), Z5
+	VMOVDQU64  (SI), Z6
+	VPXORQ     Z5, Z6, Z6
+	VGF2P8MULB Z2, Z6, Z7
+	VPXORQ     Z7, Z5, Z5
+	VPXORQ     Z3, Z4, Z4
+	VGF2P8MULB Z1, Z4, Z7
+	VPXORQ     Z7, Z3, Z3
+	VPXORQ     Z4, Z6, Z6
+	VGF2P8MULB Z0, Z6, Z7
+	VPXORQ     Z7, Z4, Z4
+	VPXORQ     Z3, Z5, Z5
+	VGF2P8MULB Z0, Z5, Z7
+	VPXORQ     Z7, Z3, Z3
+	VMOVDQU64  Z3, (CX)
+	VMOVDQU64  Z4, (DX)
+	VMOVDQU64  Z5, (BX)
+	VMOVDQU64  Z6, (SI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chIFFT4_gfni512_sss_loop
+	VZEROUPPER
+	RET
+
+// func chFFT4_gfni512_sgg(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chFFT4_gfni512_sgg(SB), NOSPLIT, $0-56
+	MOVL         a+32(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Z0
+	MOVL         b+36(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X1
+	VPBROADCASTB X1, Z1
+	MOVQ         DX, X2
+	VPBROADCASTB X2, Z2
+	MOVQ         AX, X3
+	VPBROADCASTB X3, Z3
+	VPXORQ       Z1, Z3, Z4
+	VINSERTI64X4 $0x01, Y3, Z1, Z1
+	VINSERTI64X4 $0x01, Y4, Z2, Z2
+	MOVL         c+40(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X3
+	VPBROADCASTB X3, Z3
+	MOVQ         DX, X4
+	VPBROADCASTB X4, Z4
+	MOVQ         AX, X5
+	VPBROADCASTB X5, Z5
+	VPXORQ       Z3, Z5, Z6
+	VINSERTI64X4 $0x01, Y5, Z3, Z3
+	VINSERTI64X4 $0x01, Y6, Z4, Z4
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+
+chFFT4_gfni512_sgg_loop:
+	VMOVDQU64  (CX), Z5
+	VMOVDQU64  (DX), Z6
+	VMOVDQU64  (BX), Z7
+	VMOVDQU64  (SI), Z8
+	VGF2P8MULB Z0, Z7, Z9
+	VPXORQ     Z9, Z5, Z5
+	VPXORQ     Z5, Z7, Z7
+	VGF2P8MULB Z0, Z8, Z9
+	VPXORQ     Z9, Z6, Z6
+	VPXORQ     Z6, Z8, Z8
+	VGF2P8MULB Z1, Z6, Z9
+	VSHUFI64X2 $0x4e, Z6, Z6, Z10
+	VGF2P8MULB Z2, Z10, Z10
+	VPTERNLOGD $0x96, Z10, Z9, Z5
+	VPXORQ     Z5, Z6, Z6
+	VGF2P8MULB Z3, Z8, Z9
+	VSHUFI64X2 $0x4e, Z8, Z8, Z10
+	VGF2P8MULB Z4, Z10, Z10
+	VPTERNLOGD $0x96, Z10, Z9, Z7
+	VPXORQ     Z7, Z8, Z8
+	VMOVDQU64  Z5, (CX)
+	VMOVDQU64  Z6, (DX)
+	VMOVDQU64  Z7, (BX)
+	VMOVDQU64  Z8, (SI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chFFT4_gfni512_sgg_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4_gfni512_sgg(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chIFFT4_gfni512_sgg(SB), NOSPLIT, $0-56
+	MOVL         a+32(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Z0
+	MOVL         b+36(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X1
+	VPBROADCASTB X1, Z1
+	MOVQ         DX, X2
+	VPBROADCASTB X2, Z2
+	MOVQ         AX, X3
+	VPBROADCASTB X3, Z3
+	VPXORQ       Z1, Z3, Z4
+	VINSERTI64X4 $0x01, Y3, Z1, Z1
+	VINSERTI64X4 $0x01, Y4, Z2, Z2
+	MOVL         c+40(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X3
+	VPBROADCASTB X3, Z3
+	MOVQ         DX, X4
+	VPBROADCASTB X4, Z4
+	MOVQ         AX, X5
+	VPBROADCASTB X5, Z5
+	VPXORQ       Z3, Z5, Z6
+	VINSERTI64X4 $0x01, Y5, Z3, Z3
+	VINSERTI64X4 $0x01, Y6, Z4, Z4
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+
+chIFFT4_gfni512_sgg_loop:
+	VMOVDQU64  (CX), Z5
+	VMOVDQU64  (DX), Z6
+	VMOVDQU64  (BX), Z7
+	VMOVDQU64  (SI), Z8
+	VPXORQ     Z7, Z8, Z8
+	VGF2P8MULB Z3, Z8, Z9
+	VSHUFI64X2 $0x4e, Z8, Z8, Z10
+	VGF2P8MULB Z4, Z10, Z10
+	VPTERNLOGD $0x96, Z10, Z9, Z7
+	VPXORQ     Z5, Z6, Z6
+	VGF2P8MULB Z1, Z6, Z9
+	VSHUFI64X2 $0x4e, Z6, Z6, Z10
+	VGF2P8MULB Z2, Z10, Z10
+	VPTERNLOGD $0x96, Z10, Z9, Z5
+	VPXORQ     Z6, Z8, Z8
+	VGF2P8MULB Z0, Z8, Z9
+	VPXORQ     Z9, Z6, Z6
+	VPXORQ     Z5, Z7, Z7
+	VGF2P8MULB Z0, Z7, Z9
+	VPXORQ     Z9, Z5, Z5
+	VMOVDQU64  Z5, (CX)
+	VMOVDQU64  Z6, (DX)
+	VMOVDQU64  Z7, (BX)
+	VMOVDQU64  Z8, (SI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chIFFT4_gfni512_sgg_loop
+	VZEROUPPER
+	RET
+
+// func chFFT4_gfni512_ggg(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chFFT4_gfni512_ggg(SB), NOSPLIT, $0-56
+	MOVL         a+32(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Z0
+	MOVQ         DX, X1
+	VPBROADCASTB X1, Z1
+	MOVQ         AX, X2
+	VPBROADCASTB X2, Z2
+	VPXORQ       Z0, Z2, Z3
+	VINSERTI64X4 $0x01, Y2, Z0, Z0
+	VINSERTI64X4 $0x01, Y3, Z1, Z1
+	MOVL         b+36(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X2
+	VPBROADCASTB X2, Z2
+	MOVQ         DX, X3
+	VPBROADCASTB X3, Z3
+	MOVQ         AX, X4
+	VPBROADCASTB X4, Z4
+	VPXORQ       Z2, Z4, Z5
+	VINSERTI64X4 $0x01, Y4, Z2, Z2
+	VINSERTI64X4 $0x01, Y5, Z3, Z3
+	MOVL         c+40(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X4
+	VPBROADCASTB X4, Z4
+	MOVQ         DX, X5
+	VPBROADCASTB X5, Z5
+	MOVQ         AX, X6
+	VPBROADCASTB X6, Z6
+	VPXORQ       Z4, Z6, Z7
+	VINSERTI64X4 $0x01, Y6, Z4, Z4
+	VINSERTI64X4 $0x01, Y7, Z5, Z5
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+
+chFFT4_gfni512_ggg_loop:
+	VMOVDQU64  (CX), Z6
+	VMOVDQU64  (DX), Z7
+	VMOVDQU64  (BX), Z8
+	VMOVDQU64  (SI), Z9
+	VGF2P8MULB Z0, Z8, Z10
+	VSHUFI64X2 $0x4e, Z8, Z8, Z11
+	VGF2P8MULB Z1, Z11, Z11
+	VPTERNLOGD $0x96, Z11, Z10, Z6
+	VPXORQ     Z6, Z8, Z8
+	VGF2P8MULB Z0, Z9, Z10
+	VSHUFI64X2 $0x4e, Z9, Z9, Z11
+	VGF2P8MULB Z1, Z11, Z11
+	VPTERNLOGD $0x96, Z11, Z10, Z7
+	VPXORQ     Z7, Z9, Z9
+	VGF2P8MULB Z2, Z7, Z10
+	VSHUFI64X2 $0x4e, Z7, Z7, Z11
+	VGF2P8MULB Z3, Z11, Z11
+	VPTERNLOGD $0x96, Z11, Z10, Z6
+	VPXORQ     Z6, Z7, Z7
+	VGF2P8MULB Z4, Z9, Z10
+	VSHUFI64X2 $0x4e, Z9, Z9, Z11
+	VGF2P8MULB Z5, Z11, Z11
+	VPTERNLOGD $0x96, Z11, Z10, Z8
+	VPXORQ     Z8, Z9, Z9
+	VMOVDQU64  Z6, (CX)
+	VMOVDQU64  Z7, (DX)
+	VMOVDQU64  Z8, (BX)
+	VMOVDQU64  Z9, (SI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chFFT4_gfni512_ggg_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4_gfni512_ggg(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chIFFT4_gfni512_ggg(SB), NOSPLIT, $0-56
+	MOVL         a+32(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Z0
+	MOVQ         DX, X1
+	VPBROADCASTB X1, Z1
+	MOVQ         AX, X2
+	VPBROADCASTB X2, Z2
+	VPXORQ       Z0, Z2, Z3
+	VINSERTI64X4 $0x01, Y2, Z0, Z0
+	VINSERTI64X4 $0x01, Y3, Z1, Z1
+	MOVL         b+36(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X2
+	VPBROADCASTB X2, Z2
+	MOVQ         DX, X3
+	VPBROADCASTB X3, Z3
+	MOVQ         AX, X4
+	VPBROADCASTB X4, Z4
+	VPXORQ       Z2, Z4, Z5
+	VINSERTI64X4 $0x01, Y4, Z2, Z2
+	VINSERTI64X4 $0x01, Y5, Z3, Z3
+	MOVL         c+40(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X4
+	VPBROADCASTB X4, Z4
+	MOVQ         DX, X5
+	VPBROADCASTB X5, Z5
+	MOVQ         AX, X6
+	VPBROADCASTB X6, Z6
+	VPXORQ       Z4, Z6, Z7
+	VINSERTI64X4 $0x01, Y6, Z4, Z4
+	VINSERTI64X4 $0x01, Y7, Z5, Z5
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+
+chIFFT4_gfni512_ggg_loop:
+	VMOVDQU64  (CX), Z6
+	VMOVDQU64  (DX), Z7
+	VMOVDQU64  (BX), Z8
+	VMOVDQU64  (SI), Z9
+	VPXORQ     Z8, Z9, Z9
+	VGF2P8MULB Z4, Z9, Z10
+	VSHUFI64X2 $0x4e, Z9, Z9, Z11
+	VGF2P8MULB Z5, Z11, Z11
+	VPTERNLOGD $0x96, Z11, Z10, Z8
+	VPXORQ     Z6, Z7, Z7
+	VGF2P8MULB Z2, Z7, Z10
+	VSHUFI64X2 $0x4e, Z7, Z7, Z11
+	VGF2P8MULB Z3, Z11, Z11
+	VPTERNLOGD $0x96, Z11, Z10, Z6
+	VPXORQ     Z7, Z9, Z9
+	VGF2P8MULB Z0, Z9, Z10
+	VSHUFI64X2 $0x4e, Z9, Z9, Z11
+	VGF2P8MULB Z1, Z11, Z11
+	VPTERNLOGD $0x96, Z11, Z10, Z7
+	VPXORQ     Z6, Z8, Z8
+	VGF2P8MULB Z0, Z8, Z10
+	VSHUFI64X2 $0x4e, Z8, Z8, Z11
+	VGF2P8MULB Z1, Z11, Z11
+	VPTERNLOGD $0x96, Z11, Z10, Z6
+	VMOVDQU64  Z6, (CX)
+	VMOVDQU64  Z7, (DX)
+	VMOVDQU64  Z8, (BX)
+	VMOVDQU64  Z9, (SI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chIFFT4_gfni512_ggg_loop
+	VZEROUPPER
+	RET
+
+// func chFFT4_gfni512_zzs(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chFFT4_gfni512_zzs(SB), NOSPLIT, $0-56
+	MOVL         c+40(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Z0
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+
+chFFT4_gfni512_zzs_loop:
+	VMOVDQU64  (CX), Z1
+	VMOVDQU64  (DX), Z2
+	VMOVDQU64  (BX), Z3
+	VMOVDQU64  (SI), Z4
+	VPXORQ     Z1, Z3, Z3
+	VPXORQ     Z2, Z4, Z4
+	VPXORQ     Z1, Z2, Z2
+	VGF2P8MULB Z0, Z4, Z5
+	VPXORQ     Z5, Z3, Z3
+	VPXORQ     Z3, Z4, Z4
+	VMOVDQU64  Z1, (CX)
+	VMOVDQU64  Z2, (DX)
+	VMOVDQU64  Z3, (BX)
+	VMOVDQU64  Z4, (SI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chFFT4_gfni512_zzs_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4_gfni512_zzs(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chIFFT4_gfni512_zzs(SB), NOSPLIT, $0-56
+	MOVL         c+40(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Z0
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+
+chIFFT4_gfni512_zzs_loop:
+	VMOVDQU64  (CX), Z1
+	VMOVDQU64  (DX), Z2
+	VMOVDQU64  (BX), Z3
+	VMOVDQU64  (SI), Z4
+	VPXORQ     Z3, Z4, Z4
+	VGF2P8MULB Z0, Z4, Z5
+	VPXORQ     Z5, Z3, Z3
+	VPXORQ     Z1, Z2, Z2
+	VPXORQ     Z2, Z4, Z4
+	VPXORQ     Z1, Z3, Z3
+	VMOVDQU64  Z1, (CX)
+	VMOVDQU64  Z2, (DX)
+	VMOVDQU64  Z3, (BX)
+	VMOVDQU64  Z4, (SI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	SUBQ       $0x40, AX
+	JNZ        chIFFT4_gfni512_zzs_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4Acc_gfni512_sss(buf []byte, acc []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chIFFT4Acc_gfni512_sss(SB), NOSPLIT, $0-80
+	MOVL         a+56(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Z0
+	MOVL         b+60(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X1
+	VPBROADCASTB X1, Z1
+	MOVL         c+64(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X2
+	VPBROADCASTB X2, Z2
+	MOVQ         dist+48(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	MOVQ         acc_base+24(FP), DX
+	SUBQ         CX, DX
+	LEAQ         (CX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+	LEAQ         (SI)(AX*1), DI
+
+chIFFT4Acc_gfni512_sss_loop:
+	VMOVDQU64  (CX), Z3
+	VMOVDQU64  (BX), Z4
+	VMOVDQU64  (SI), Z5
+	VMOVDQU64  (DI), Z6
+	VPXORQ     Z5, Z6, Z6
+	VGF2P8MULB Z2, Z6, Z7
+	VPXORQ     Z7, Z5, Z5
+	VPXORQ     Z3, Z4, Z4
+	VGF2P8MULB Z1, Z4, Z7
+	VPXORQ     Z7, Z3, Z3
+	VPXORQ     Z4, Z6, Z6
+	VGF2P8MULB Z0, Z6, Z7
+	VPXORQ     Z7, Z4, Z4
+	VPXORQ     Z3, Z5, Z5
+	VGF2P8MULB Z0, Z5, Z7
+	VPXORQ     Z7, Z3, Z3
+	VPXORQ     (CX)(DX*1), Z3, Z3
+	VMOVDQU64  Z3, (CX)(DX*1)
+	VPXORQ     (BX)(DX*1), Z4, Z4
+	VMOVDQU64  Z4, (BX)(DX*1)
+	VPXORQ     (SI)(DX*1), Z5, Z5
+	VMOVDQU64  Z5, (SI)(DX*1)
+	VPXORQ     (DI)(DX*1), Z6, Z6
+	VMOVDQU64  Z6, (DI)(DX*1)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, DI
+	SUBQ       $0x40, AX
+	JNZ        chIFFT4Acc_gfni512_sss_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4In_gfni512_sss(dst []byte, src [][]byte, n int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chIFFT4In_gfni512_sss(SB), NOSPLIT, $0-80
+	MOVL         a+56(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Z0
+	MOVL         b+60(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X1
+	VPBROADCASTB X1, Z1
+	MOVL         c+64(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X2
+	VPBROADCASTB X2, Z2
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         (CX), DX
+	MOVQ         24(CX), BX
+	MOVQ         48(CX), SI
+	MOVQ         72(CX), CX
+	MOVQ         dst_base+0(FP), DI
+	LEAQ         (DI)(AX*1), R8
+	LEAQ         (R8)(AX*1), R9
+	LEAQ         (R9)(AX*1), R10
+
+chIFFT4In_gfni512_sss_loop:
+	VMOVDQU64  (DX), Z3
+	VMOVDQU64  (BX), Z4
+	VMOVDQU64  (SI), Z5
+	VMOVDQU64  (CX), Z6
+	VPXORQ     Z5, Z6, Z6
+	VGF2P8MULB Z2, Z6, Z7
+	VPXORQ     Z7, Z5, Z5
+	VPXORQ     Z3, Z4, Z4
+	VGF2P8MULB Z1, Z4, Z7
+	VPXORQ     Z7, Z3, Z3
+	VPXORQ     Z4, Z6, Z6
+	VGF2P8MULB Z0, Z6, Z7
+	VPXORQ     Z7, Z4, Z4
+	VPXORQ     Z3, Z5, Z5
+	VGF2P8MULB Z0, Z5, Z7
+	VPXORQ     Z7, Z3, Z3
+	VMOVDQU64  Z3, (DI)
+	VMOVDQU64  Z4, (R8)
+	VMOVDQU64  Z5, (R9)
+	VMOVDQU64  Z6, (R10)
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	SUBQ       $0x40, AX
+	JNZ        chIFFT4In_gfni512_sss_loop
+	VZEROUPPER
+	RET
+
+// func chFFT4Out_gfni512_sss(src []byte, dst [][]byte, n int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chFFT4Out_gfni512_sss(SB), NOSPLIT, $0-80
+	MOVL         a+56(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X0
+	VPBROADCASTB X0, Z0
+	MOVL         b+60(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X1
+	VPBROADCASTB X1, Z1
+	MOVL         c+64(FP), AX
+	MOVBQZX      AL, AX
+	MOVQ         AX, X2
+	VPBROADCASTB X2, Z2
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+	MOVQ         dst_base+24(FP), DI
+	MOVQ         (DI), R8
+	MOVQ         24(DI), R9
+	MOVQ         48(DI), R10
+	MOVQ         72(DI), DI
+
+chFFT4Out_gfni512_sss_loop:
+	VMOVDQU64  (CX), Z3
+	VMOVDQU64  (DX), Z4
+	VMOVDQU64  (BX), Z5
+	VMOVDQU64  (SI), Z6
+	VGF2P8MULB Z0, Z5, Z7
+	VPXORQ     Z7, Z3, Z3
+	VPXORQ     Z3, Z5, Z5
+	VGF2P8MULB Z0, Z6, Z7
+	VPXORQ     Z7, Z4, Z4
+	VPXORQ     Z4, Z6, Z6
+	VGF2P8MULB Z1, Z4, Z7
+	VPXORQ     Z7, Z3, Z3
+	VPXORQ     Z3, Z4, Z4
+	VGF2P8MULB Z2, Z6, Z7
+	VPXORQ     Z7, Z5, Z5
+	VPXORQ     Z5, Z6, Z6
+	VMOVDQU64  Z3, (R8)
+	VMOVDQU64  Z4, (R9)
+	VMOVDQU64  Z5, (R10)
+	VMOVDQU64  Z6, (DI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	ADDQ       $0x40, DI
+	SUBQ       $0x40, AX
+	JNZ        chFFT4Out_gfni512_sss_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4Acc_gfni512_ggg(buf []byte, acc []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chIFFT4Acc_gfni512_ggg(SB), NOSPLIT, $0-80
+	MOVL         a+56(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Z0
+	MOVQ         DX, X1
+	VPBROADCASTB X1, Z1
+	MOVQ         AX, X2
+	VPBROADCASTB X2, Z2
+	VPXORQ       Z0, Z2, Z3
+	VINSERTI64X4 $0x01, Y2, Z0, Z0
+	VINSERTI64X4 $0x01, Y3, Z1, Z1
+	MOVL         b+60(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X2
+	VPBROADCASTB X2, Z2
+	MOVQ         DX, X3
+	VPBROADCASTB X3, Z3
+	MOVQ         AX, X4
+	VPBROADCASTB X4, Z4
+	VPXORQ       Z2, Z4, Z5
+	VINSERTI64X4 $0x01, Y4, Z2, Z2
+	VINSERTI64X4 $0x01, Y5, Z3, Z3
+	MOVL         c+64(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X4
+	VPBROADCASTB X4, Z4
+	MOVQ         DX, X5
+	VPBROADCASTB X5, Z5
+	MOVQ         AX, X6
+	VPBROADCASTB X6, Z6
+	VPXORQ       Z4, Z6, Z7
+	VINSERTI64X4 $0x01, Y6, Z4, Z4
+	VINSERTI64X4 $0x01, Y7, Z5, Z5
+	MOVQ         dist+48(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	MOVQ         acc_base+24(FP), DX
+	SUBQ         CX, DX
+	LEAQ         (CX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+	LEAQ         (SI)(AX*1), DI
+
+chIFFT4Acc_gfni512_ggg_loop:
+	VMOVDQU64  (CX), Z6
+	VMOVDQU64  (BX), Z7
+	VMOVDQU64  (SI), Z8
+	VMOVDQU64  (DI), Z9
+	VPXORQ     Z8, Z9, Z9
+	VGF2P8MULB Z4, Z9, Z10
+	VSHUFI64X2 $0x4e, Z9, Z9, Z11
+	VGF2P8MULB Z5, Z11, Z11
+	VPTERNLOGD $0x96, Z11, Z10, Z8
+	VPXORQ     Z6, Z7, Z7
+	VGF2P8MULB Z2, Z7, Z10
+	VSHUFI64X2 $0x4e, Z7, Z7, Z11
+	VGF2P8MULB Z3, Z11, Z11
+	VPTERNLOGD $0x96, Z11, Z10, Z6
+	VPXORQ     Z7, Z9, Z9
+	VGF2P8MULB Z0, Z9, Z10
+	VSHUFI64X2 $0x4e, Z9, Z9, Z11
+	VGF2P8MULB Z1, Z11, Z11
+	VPTERNLOGD $0x96, Z11, Z10, Z7
+	VPXORQ     Z6, Z8, Z8
+	VGF2P8MULB Z0, Z8, Z10
+	VSHUFI64X2 $0x4e, Z8, Z8, Z11
+	VGF2P8MULB Z1, Z11, Z11
+	VPTERNLOGD $0x96, Z11, Z10, Z6
+	VPXORQ     (CX)(DX*1), Z6, Z6
+	VMOVDQU64  Z6, (CX)(DX*1)
+	VPXORQ     (BX)(DX*1), Z7, Z7
+	VMOVDQU64  Z7, (BX)(DX*1)
+	VPXORQ     (SI)(DX*1), Z8, Z8
+	VMOVDQU64  Z8, (SI)(DX*1)
+	VPXORQ     (DI)(DX*1), Z9, Z9
+	VMOVDQU64  Z9, (DI)(DX*1)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, DI
+	SUBQ       $0x40, AX
+	JNZ        chIFFT4Acc_gfni512_ggg_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT4In_gfni512_ggg(dst []byte, src [][]byte, n int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chIFFT4In_gfni512_ggg(SB), NOSPLIT, $0-80
+	MOVL         a+56(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Z0
+	MOVQ         DX, X1
+	VPBROADCASTB X1, Z1
+	MOVQ         AX, X2
+	VPBROADCASTB X2, Z2
+	VPXORQ       Z0, Z2, Z3
+	VINSERTI64X4 $0x01, Y2, Z0, Z0
+	VINSERTI64X4 $0x01, Y3, Z1, Z1
+	MOVL         b+60(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X2
+	VPBROADCASTB X2, Z2
+	MOVQ         DX, X3
+	VPBROADCASTB X3, Z3
+	MOVQ         AX, X4
+	VPBROADCASTB X4, Z4
+	VPXORQ       Z2, Z4, Z5
+	VINSERTI64X4 $0x01, Y4, Z2, Z2
+	VINSERTI64X4 $0x01, Y5, Z3, Z3
+	MOVL         c+64(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X4
+	VPBROADCASTB X4, Z4
+	MOVQ         DX, X5
+	VPBROADCASTB X5, Z5
+	MOVQ         AX, X6
+	VPBROADCASTB X6, Z6
+	VPXORQ       Z4, Z6, Z7
+	VINSERTI64X4 $0x01, Y6, Z4, Z4
+	VINSERTI64X4 $0x01, Y7, Z5, Z5
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         (CX), DX
+	MOVQ         24(CX), BX
+	MOVQ         48(CX), SI
+	MOVQ         72(CX), CX
+	MOVQ         dst_base+0(FP), DI
+	LEAQ         (DI)(AX*1), R8
+	LEAQ         (R8)(AX*1), R9
+	LEAQ         (R9)(AX*1), R10
+
+chIFFT4In_gfni512_ggg_loop:
+	VMOVDQU64  (DX), Z6
+	VMOVDQU64  (BX), Z7
+	VMOVDQU64  (SI), Z8
+	VMOVDQU64  (CX), Z9
+	VPXORQ     Z8, Z9, Z9
+	VGF2P8MULB Z4, Z9, Z10
+	VSHUFI64X2 $0x4e, Z9, Z9, Z11
+	VGF2P8MULB Z5, Z11, Z11
+	VPTERNLOGD $0x96, Z11, Z10, Z8
+	VPXORQ     Z6, Z7, Z7
+	VGF2P8MULB Z2, Z7, Z10
+	VSHUFI64X2 $0x4e, Z7, Z7, Z11
+	VGF2P8MULB Z3, Z11, Z11
+	VPTERNLOGD $0x96, Z11, Z10, Z6
+	VPXORQ     Z7, Z9, Z9
+	VGF2P8MULB Z0, Z9, Z10
+	VSHUFI64X2 $0x4e, Z9, Z9, Z11
+	VGF2P8MULB Z1, Z11, Z11
+	VPTERNLOGD $0x96, Z11, Z10, Z7
+	VPXORQ     Z6, Z8, Z8
+	VGF2P8MULB Z0, Z8, Z10
+	VSHUFI64X2 $0x4e, Z8, Z8, Z11
+	VGF2P8MULB Z1, Z11, Z11
+	VPTERNLOGD $0x96, Z11, Z10, Z6
+	VMOVDQU64  Z6, (DI)
+	VMOVDQU64  Z7, (R8)
+	VMOVDQU64  Z8, (R9)
+	VMOVDQU64  Z9, (R10)
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	SUBQ       $0x40, AX
+	JNZ        chIFFT4In_gfni512_ggg_loop
+	VZEROUPPER
+	RET
+
+// func chFFT4Out_gfni512_ggg(src []byte, dst [][]byte, n int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chFFT4Out_gfni512_ggg(SB), NOSPLIT, $0-80
+	MOVL         a+56(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Z0
+	MOVQ         DX, X1
+	VPBROADCASTB X1, Z1
+	MOVQ         AX, X2
+	VPBROADCASTB X2, Z2
+	VPXORQ       Z0, Z2, Z3
+	VINSERTI64X4 $0x01, Y2, Z0, Z0
+	VINSERTI64X4 $0x01, Y3, Z1, Z1
+	MOVL         b+60(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X2
+	VPBROADCASTB X2, Z2
+	MOVQ         DX, X3
+	VPBROADCASTB X3, Z3
+	MOVQ         AX, X4
+	VPBROADCASTB X4, Z4
+	VPXORQ       Z2, Z4, Z5
+	VINSERTI64X4 $0x01, Y4, Z2, Z2
+	VINSERTI64X4 $0x01, Y5, Z3, Z3
+	MOVL         c+64(FP), AX
+	MOVBQZX      AL, CX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRL         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X4
+	VPBROADCASTB X4, Z4
+	MOVQ         DX, X5
+	VPBROADCASTB X5, Z5
+	MOVQ         AX, X6
+	VPBROADCASTB X6, Z6
+	VPXORQ       Z4, Z6, Z7
+	VINSERTI64X4 $0x01, Y6, Z4, Z4
+	VINSERTI64X4 $0x01, Y7, Z5, Z5
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+	MOVQ         dst_base+24(FP), DI
+	MOVQ         (DI), R8
+	MOVQ         24(DI), R9
+	MOVQ         48(DI), R10
+	MOVQ         72(DI), DI
+
+chFFT4Out_gfni512_ggg_loop:
+	VMOVDQU64  (CX), Z6
+	VMOVDQU64  (DX), Z7
+	VMOVDQU64  (BX), Z8
+	VMOVDQU64  (SI), Z9
+	VGF2P8MULB Z0, Z8, Z10
+	VSHUFI64X2 $0x4e, Z8, Z8, Z11
+	VGF2P8MULB Z1, Z11, Z11
+	VPTERNLOGD $0x96, Z11, Z10, Z6
+	VPXORQ     Z6, Z8, Z8
+	VGF2P8MULB Z0, Z9, Z10
+	VSHUFI64X2 $0x4e, Z9, Z9, Z11
+	VGF2P8MULB Z1, Z11, Z11
+	VPTERNLOGD $0x96, Z11, Z10, Z7
+	VPXORQ     Z7, Z9, Z9
+	VGF2P8MULB Z2, Z7, Z10
+	VSHUFI64X2 $0x4e, Z7, Z7, Z11
+	VGF2P8MULB Z3, Z11, Z11
+	VPTERNLOGD $0x96, Z11, Z10, Z6
+	VPXORQ     Z6, Z7, Z7
+	VGF2P8MULB Z4, Z9, Z10
+	VSHUFI64X2 $0x4e, Z9, Z9, Z11
+	VGF2P8MULB Z5, Z11, Z11
+	VPTERNLOGD $0x96, Z11, Z10, Z8
+	VPXORQ     Z8, Z9, Z9
+	VMOVDQU64  Z6, (R8)
+	VMOVDQU64  Z7, (R9)
+	VMOVDQU64  Z8, (R10)
+	VMOVDQU64  Z9, (DI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	ADDQ       $0x40, DI
+	SUBQ       $0x40, AX
+	JNZ        chFFT4Out_gfni512_ggg_loop
+	VZEROUPPER
+	RET
+
+// func chFFT8_gfni512(buf []byte, dist int, tw uint64, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chFFT8_gfni512(SB), NOSPLIT, $0-48
+	MOVQ         tw+32(FP), AX
+	MOVBQZX      AL, CX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, BX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, SI
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, DI
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, R8
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Z0
+	MOVQ         DX, X1
+	VPBROADCASTB X1, Z1
+	MOVQ         BX, X2
+	VPBROADCASTB X2, Z2
+	MOVQ         SI, X3
+	VPBROADCASTB X3, Z3
+	MOVQ         DI, X4
+	VPBROADCASTB X4, Z4
+	MOVQ         R8, X5
+	VPBROADCASTB X5, Z5
+	MOVQ         AX, X6
+	VPBROADCASTB X6, Z6
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+	LEAQ         (SI)(AX*1), DI
+	LEAQ         (DI)(AX*1), R8
+	LEAQ         (R8)(AX*1), R9
+	LEAQ         (R9)(AX*1), R10
+
+chFFT8_gfni512_loop:
+	VMOVDQU64  (CX), Z7
+	VMOVDQU64  (DX), Z8
+	VMOVDQU64  (BX), Z9
+	VMOVDQU64  (SI), Z10
+	VMOVDQU64  (DI), Z11
+	VMOVDQU64  (R8), Z12
+	VMOVDQU64  (R9), Z13
+	VMOVDQU64  (R10), Z14
+	VGF2P8MULB Z0, Z11, Z15
+	VPXORQ     Z15, Z7, Z7
+	VPXORQ     Z7, Z11, Z11
+	VGF2P8MULB Z0, Z12, Z15
+	VPXORQ     Z15, Z8, Z8
+	VPXORQ     Z8, Z12, Z12
+	VGF2P8MULB Z0, Z13, Z15
+	VPXORQ     Z15, Z9, Z9
+	VPXORQ     Z9, Z13, Z13
+	VGF2P8MULB Z0, Z14, Z15
+	VPXORQ     Z15, Z10, Z10
+	VPXORQ     Z10, Z14, Z14
+	VGF2P8MULB Z1, Z9, Z15
+	VPXORQ     Z15, Z7, Z7
+	VPXORQ     Z7, Z9, Z9
+	VGF2P8MULB Z1, Z10, Z15
+	VPXORQ     Z15, Z8, Z8
+	VPXORQ     Z8, Z10, Z10
+	VGF2P8MULB Z2, Z13, Z15
+	VPXORQ     Z15, Z11, Z11
+	VPXORQ     Z11, Z13, Z13
+	VGF2P8MULB Z2, Z14, Z15
+	VPXORQ     Z15, Z12, Z12
+	VPXORQ     Z12, Z14, Z14
+	VGF2P8MULB Z3, Z8, Z15
+	VPXORQ     Z15, Z7, Z7
+	VPXORQ     Z7, Z8, Z8
+	VGF2P8MULB Z4, Z10, Z15
+	VPXORQ     Z15, Z9, Z9
+	VPXORQ     Z9, Z10, Z10
+	VGF2P8MULB Z5, Z12, Z15
+	VPXORQ     Z15, Z11, Z11
+	VPXORQ     Z11, Z12, Z12
+	VGF2P8MULB Z6, Z14, Z15
+	VPXORQ     Z15, Z13, Z13
+	VPXORQ     Z13, Z14, Z14
+	VMOVDQU64  Z7, (CX)
+	VMOVDQU64  Z8, (DX)
+	VMOVDQU64  Z9, (BX)
+	VMOVDQU64  Z10, (SI)
+	VMOVDQU64  Z11, (DI)
+	VMOVDQU64  Z12, (R8)
+	VMOVDQU64  Z13, (R9)
+	VMOVDQU64  Z14, (R10)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, DI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	SUBQ       $0x40, AX
+	JNZ        chFFT8_gfni512_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT8_gfni512(buf []byte, dist int, tw uint64, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chIFFT8_gfni512(SB), NOSPLIT, $0-48
+	MOVQ         tw+32(FP), AX
+	MOVBQZX      AL, CX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, BX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, SI
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, DI
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, R8
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Z0
+	MOVQ         DX, X1
+	VPBROADCASTB X1, Z1
+	MOVQ         BX, X2
+	VPBROADCASTB X2, Z2
+	MOVQ         SI, X3
+	VPBROADCASTB X3, Z3
+	MOVQ         DI, X4
+	VPBROADCASTB X4, Z4
+	MOVQ         R8, X5
+	VPBROADCASTB X5, Z5
+	MOVQ         AX, X6
+	VPBROADCASTB X6, Z6
+	MOVQ         dist+24(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	LEAQ         (CX)(AX*1), DX
+	LEAQ         (DX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+	LEAQ         (SI)(AX*1), DI
+	LEAQ         (DI)(AX*1), R8
+	LEAQ         (R8)(AX*1), R9
+	LEAQ         (R9)(AX*1), R10
+
+chIFFT8_gfni512_loop:
+	VMOVDQU64  (CX), Z7
+	VMOVDQU64  (DX), Z8
+	VMOVDQU64  (BX), Z9
+	VMOVDQU64  (SI), Z10
+	VMOVDQU64  (DI), Z11
+	VMOVDQU64  (R8), Z12
+	VMOVDQU64  (R9), Z13
+	VMOVDQU64  (R10), Z14
+	VPXORQ     Z13, Z14, Z14
+	VGF2P8MULB Z6, Z14, Z15
+	VPXORQ     Z15, Z13, Z13
+	VPXORQ     Z11, Z12, Z12
+	VGF2P8MULB Z5, Z12, Z15
+	VPXORQ     Z15, Z11, Z11
+	VPXORQ     Z9, Z10, Z10
+	VGF2P8MULB Z4, Z10, Z15
+	VPXORQ     Z15, Z9, Z9
+	VPXORQ     Z7, Z8, Z8
+	VGF2P8MULB Z3, Z8, Z15
+	VPXORQ     Z15, Z7, Z7
+	VPXORQ     Z12, Z14, Z14
+	VGF2P8MULB Z2, Z14, Z15
+	VPXORQ     Z15, Z12, Z12
+	VPXORQ     Z11, Z13, Z13
+	VGF2P8MULB Z2, Z13, Z15
+	VPXORQ     Z15, Z11, Z11
+	VPXORQ     Z8, Z10, Z10
+	VGF2P8MULB Z1, Z10, Z15
+	VPXORQ     Z15, Z8, Z8
+	VPXORQ     Z7, Z9, Z9
+	VGF2P8MULB Z1, Z9, Z15
+	VPXORQ     Z15, Z7, Z7
+	VPXORQ     Z10, Z14, Z14
+	VGF2P8MULB Z0, Z14, Z15
+	VPXORQ     Z15, Z10, Z10
+	VPXORQ     Z9, Z13, Z13
+	VGF2P8MULB Z0, Z13, Z15
+	VPXORQ     Z15, Z9, Z9
+	VPXORQ     Z8, Z12, Z12
+	VGF2P8MULB Z0, Z12, Z15
+	VPXORQ     Z15, Z8, Z8
+	VPXORQ     Z7, Z11, Z11
+	VGF2P8MULB Z0, Z11, Z15
+	VPXORQ     Z15, Z7, Z7
+	VMOVDQU64  Z7, (CX)
+	VMOVDQU64  Z8, (DX)
+	VMOVDQU64  Z9, (BX)
+	VMOVDQU64  Z10, (SI)
+	VMOVDQU64  Z11, (DI)
+	VMOVDQU64  Z12, (R8)
+	VMOVDQU64  Z13, (R9)
+	VMOVDQU64  Z14, (R10)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, DI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	SUBQ       $0x40, AX
+	JNZ        chIFFT8_gfni512_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT8Acc_gfni512(buf []byte, acc []byte, dist int, tw uint64, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chIFFT8Acc_gfni512(SB), NOSPLIT, $0-72
+	MOVQ         tw+56(FP), AX
+	MOVBQZX      AL, CX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, BX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, SI
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, DI
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, R8
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Z0
+	MOVQ         DX, X1
+	VPBROADCASTB X1, Z1
+	MOVQ         BX, X2
+	VPBROADCASTB X2, Z2
+	MOVQ         SI, X3
+	VPBROADCASTB X3, Z3
+	MOVQ         DI, X4
+	VPBROADCASTB X4, Z4
+	MOVQ         R8, X5
+	VPBROADCASTB X5, Z5
+	MOVQ         AX, X6
+	VPBROADCASTB X6, Z6
+	MOVQ         dist+48(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	MOVQ         acc_base+24(FP), DX
+	SUBQ         CX, DX
+	LEAQ         (CX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+	LEAQ         (SI)(AX*1), DI
+	LEAQ         (DI)(AX*1), R8
+	LEAQ         (R8)(AX*1), R9
+	LEAQ         (R9)(AX*1), R10
+	LEAQ         (R10)(AX*1), R11
+
+chIFFT8Acc_gfni512_loop:
+	VMOVDQU64  (CX), Z7
+	VMOVDQU64  (BX), Z8
+	VMOVDQU64  (SI), Z9
+	VMOVDQU64  (DI), Z10
+	VMOVDQU64  (R8), Z11
+	VMOVDQU64  (R9), Z12
+	VMOVDQU64  (R10), Z13
+	VMOVDQU64  (R11), Z14
+	VPXORQ     Z13, Z14, Z14
+	VGF2P8MULB Z6, Z14, Z15
+	VPXORQ     Z15, Z13, Z13
+	VPXORQ     Z11, Z12, Z12
+	VGF2P8MULB Z5, Z12, Z15
+	VPXORQ     Z15, Z11, Z11
+	VPXORQ     Z9, Z10, Z10
+	VGF2P8MULB Z4, Z10, Z15
+	VPXORQ     Z15, Z9, Z9
+	VPXORQ     Z7, Z8, Z8
+	VGF2P8MULB Z3, Z8, Z15
+	VPXORQ     Z15, Z7, Z7
+	VPXORQ     Z12, Z14, Z14
+	VGF2P8MULB Z2, Z14, Z15
+	VPXORQ     Z15, Z12, Z12
+	VPXORQ     Z11, Z13, Z13
+	VGF2P8MULB Z2, Z13, Z15
+	VPXORQ     Z15, Z11, Z11
+	VPXORQ     Z8, Z10, Z10
+	VGF2P8MULB Z1, Z10, Z15
+	VPXORQ     Z15, Z8, Z8
+	VPXORQ     Z7, Z9, Z9
+	VGF2P8MULB Z1, Z9, Z15
+	VPXORQ     Z15, Z7, Z7
+	VPXORQ     Z10, Z14, Z14
+	VGF2P8MULB Z0, Z14, Z15
+	VPXORQ     Z15, Z10, Z10
+	VPXORQ     Z9, Z13, Z13
+	VGF2P8MULB Z0, Z13, Z15
+	VPXORQ     Z15, Z9, Z9
+	VPXORQ     Z8, Z12, Z12
+	VGF2P8MULB Z0, Z12, Z15
+	VPXORQ     Z15, Z8, Z8
+	VPXORQ     Z7, Z11, Z11
+	VGF2P8MULB Z0, Z11, Z15
+	VPXORQ     Z15, Z7, Z7
+	VPXORQ     (CX)(DX*1), Z7, Z7
+	VMOVDQU64  Z7, (CX)(DX*1)
+	VPXORQ     (BX)(DX*1), Z8, Z8
+	VMOVDQU64  Z8, (BX)(DX*1)
+	VPXORQ     (SI)(DX*1), Z9, Z9
+	VMOVDQU64  Z9, (SI)(DX*1)
+	VPXORQ     (DI)(DX*1), Z10, Z10
+	VMOVDQU64  Z10, (DI)(DX*1)
+	VPXORQ     (R8)(DX*1), Z11, Z11
+	VMOVDQU64  Z11, (R8)(DX*1)
+	VPXORQ     (R9)(DX*1), Z12, Z12
+	VMOVDQU64  Z12, (R9)(DX*1)
+	VPXORQ     (R10)(DX*1), Z13, Z13
+	VMOVDQU64  Z13, (R10)(DX*1)
+	VPXORQ     (R11)(DX*1), Z14, Z14
+	VMOVDQU64  Z14, (R11)(DX*1)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, DI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	ADDQ       $0x40, R11
+	SUBQ       $0x40, AX
+	JNZ        chIFFT8Acc_gfni512_loop
+	VZEROUPPER
+	RET
+
+// func chFFT8Oop_gfni512(buf []byte, dst []byte, dist int, tw uint64, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chFFT8Oop_gfni512(SB), NOSPLIT, $0-72
+	MOVQ         tw+56(FP), AX
+	MOVBQZX      AL, CX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, BX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, SI
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, DI
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, R8
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Z0
+	MOVQ         DX, X1
+	VPBROADCASTB X1, Z1
+	MOVQ         BX, X2
+	VPBROADCASTB X2, Z2
+	MOVQ         SI, X3
+	VPBROADCASTB X3, Z3
+	MOVQ         DI, X4
+	VPBROADCASTB X4, Z4
+	MOVQ         R8, X5
+	VPBROADCASTB X5, Z5
+	MOVQ         AX, X6
+	VPBROADCASTB X6, Z6
+	MOVQ         dist+48(FP), AX
+	MOVQ         buf_base+0(FP), CX
+	MOVQ         dst_base+24(FP), DX
+	SUBQ         CX, DX
+	LEAQ         (CX)(AX*1), BX
+	LEAQ         (BX)(AX*1), SI
+	LEAQ         (SI)(AX*1), DI
+	LEAQ         (DI)(AX*1), R8
+	LEAQ         (R8)(AX*1), R9
+	LEAQ         (R9)(AX*1), R10
+	LEAQ         (R10)(AX*1), R11
+
+chFFT8Oop_gfni512_loop:
+	VMOVDQU64  (CX), Z7
+	VMOVDQU64  (BX), Z8
+	VMOVDQU64  (SI), Z9
+	VMOVDQU64  (DI), Z10
+	VMOVDQU64  (R8), Z11
+	VMOVDQU64  (R9), Z12
+	VMOVDQU64  (R10), Z13
+	VMOVDQU64  (R11), Z14
+	VGF2P8MULB Z0, Z11, Z15
+	VPXORQ     Z15, Z7, Z7
+	VPXORQ     Z7, Z11, Z11
+	VGF2P8MULB Z0, Z12, Z15
+	VPXORQ     Z15, Z8, Z8
+	VPXORQ     Z8, Z12, Z12
+	VGF2P8MULB Z0, Z13, Z15
+	VPXORQ     Z15, Z9, Z9
+	VPXORQ     Z9, Z13, Z13
+	VGF2P8MULB Z0, Z14, Z15
+	VPXORQ     Z15, Z10, Z10
+	VPXORQ     Z10, Z14, Z14
+	VGF2P8MULB Z1, Z9, Z15
+	VPXORQ     Z15, Z7, Z7
+	VPXORQ     Z7, Z9, Z9
+	VGF2P8MULB Z1, Z10, Z15
+	VPXORQ     Z15, Z8, Z8
+	VPXORQ     Z8, Z10, Z10
+	VGF2P8MULB Z2, Z13, Z15
+	VPXORQ     Z15, Z11, Z11
+	VPXORQ     Z11, Z13, Z13
+	VGF2P8MULB Z2, Z14, Z15
+	VPXORQ     Z15, Z12, Z12
+	VPXORQ     Z12, Z14, Z14
+	VGF2P8MULB Z3, Z8, Z15
+	VPXORQ     Z15, Z7, Z7
+	VPXORQ     Z7, Z8, Z8
+	VGF2P8MULB Z4, Z10, Z15
+	VPXORQ     Z15, Z9, Z9
+	VPXORQ     Z9, Z10, Z10
+	VGF2P8MULB Z5, Z12, Z15
+	VPXORQ     Z15, Z11, Z11
+	VPXORQ     Z11, Z12, Z12
+	VGF2P8MULB Z6, Z14, Z15
+	VPXORQ     Z15, Z13, Z13
+	VPXORQ     Z13, Z14, Z14
+	VMOVDQU64  Z7, (CX)(DX*1)
+	VMOVDQU64  Z8, (BX)(DX*1)
+	VMOVDQU64  Z9, (SI)(DX*1)
+	VMOVDQU64  Z10, (DI)(DX*1)
+	VMOVDQU64  Z11, (R8)(DX*1)
+	VMOVDQU64  Z12, (R9)(DX*1)
+	VMOVDQU64  Z13, (R10)(DX*1)
+	VMOVDQU64  Z14, (R11)(DX*1)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, DI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	ADDQ       $0x40, R11
+	SUBQ       $0x40, AX
+	JNZ        chFFT8Oop_gfni512_loop
+	VZEROUPPER
+	RET
+
+// func chIFFT8In_gfni512(dst []byte, src [][]byte, n int, tw uint64, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chIFFT8In_gfni512(SB), NOSPLIT, $0-72
+	MOVQ         tw+56(FP), AX
+	MOVBQZX      AL, CX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, BX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, SI
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, DI
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, R8
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Z0
+	MOVQ         DX, X1
+	VPBROADCASTB X1, Z1
+	MOVQ         BX, X2
+	VPBROADCASTB X2, Z2
+	MOVQ         SI, X3
+	VPBROADCASTB X3, Z3
+	MOVQ         DI, X4
+	VPBROADCASTB X4, Z4
+	MOVQ         R8, X5
+	VPBROADCASTB X5, Z5
+	MOVQ         AX, X6
+	VPBROADCASTB X6, Z6
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+24(FP), CX
+	MOVQ         (CX), DX
+	MOVQ         24(CX), BX
+	MOVQ         48(CX), SI
+	MOVQ         72(CX), DI
+	MOVQ         96(CX), R8
+	MOVQ         120(CX), R9
+	MOVQ         144(CX), R10
+	MOVQ         168(CX), CX
+	MOVQ         dst_base+0(FP), R11
+	MOVQ         AX, R12
+	LEAQ         (R11)(R12*2), R13
+	ADDQ         R12, R13
+	LEAQ         (R13)(R12*2), R14
+	ADDQ         R12, R14
+
+chIFFT8In_gfni512_loop:
+	VMOVDQU64  (DX), Z7
+	VMOVDQU64  (BX), Z8
+	VMOVDQU64  (SI), Z9
+	VMOVDQU64  (DI), Z10
+	VMOVDQU64  (R8), Z11
+	VMOVDQU64  (R9), Z12
+	VMOVDQU64  (R10), Z13
+	VMOVDQU64  (CX), Z14
+	VPXORQ     Z13, Z14, Z14
+	VGF2P8MULB Z6, Z14, Z15
+	VPXORQ     Z15, Z13, Z13
+	VPXORQ     Z11, Z12, Z12
+	VGF2P8MULB Z5, Z12, Z15
+	VPXORQ     Z15, Z11, Z11
+	VPXORQ     Z9, Z10, Z10
+	VGF2P8MULB Z4, Z10, Z15
+	VPXORQ     Z15, Z9, Z9
+	VPXORQ     Z7, Z8, Z8
+	VGF2P8MULB Z3, Z8, Z15
+	VPXORQ     Z15, Z7, Z7
+	VPXORQ     Z12, Z14, Z14
+	VGF2P8MULB Z2, Z14, Z15
+	VPXORQ     Z15, Z12, Z12
+	VPXORQ     Z11, Z13, Z13
+	VGF2P8MULB Z2, Z13, Z15
+	VPXORQ     Z15, Z11, Z11
+	VPXORQ     Z8, Z10, Z10
+	VGF2P8MULB Z1, Z10, Z15
+	VPXORQ     Z15, Z8, Z8
+	VPXORQ     Z7, Z9, Z9
+	VGF2P8MULB Z1, Z9, Z15
+	VPXORQ     Z15, Z7, Z7
+	VPXORQ     Z10, Z14, Z14
+	VGF2P8MULB Z0, Z14, Z15
+	VPXORQ     Z15, Z10, Z10
+	VPXORQ     Z9, Z13, Z13
+	VGF2P8MULB Z0, Z13, Z15
+	VPXORQ     Z15, Z9, Z9
+	VPXORQ     Z8, Z12, Z12
+	VGF2P8MULB Z0, Z12, Z15
+	VPXORQ     Z15, Z8, Z8
+	VPXORQ     Z7, Z11, Z11
+	VGF2P8MULB Z0, Z11, Z15
+	VPXORQ     Z15, Z7, Z7
+	VMOVDQU64  Z7, (R11)
+	VMOVDQU64  Z8, (R11)(R12*1)
+	VMOVDQU64  Z9, (R11)(R12*2)
+	VMOVDQU64  Z10, (R13)
+	VMOVDQU64  Z11, (R11)(R12*4)
+	VMOVDQU64  Z12, (R13)(R12*2)
+	VMOVDQU64  Z13, (R14)
+	VMOVDQU64  Z14, (R14)(R12*1)
+	ADDQ       $0x40, DX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, DI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, R11
+	ADDQ       $0x40, R13
+	ADDQ       $0x40, R14
+	SUBQ       $0x40, AX
+	JNZ        chIFFT8In_gfni512_loop
+	VZEROUPPER
+	RET
+
+// func chFFT8Out_gfni512(src []byte, dst [][]byte, n int, tw uint64, _ *[256][32]uint8)
+// Requires: AVX, AVX512BW, AVX512F, GFNI, SSE2
+TEXT ·chFFT8Out_gfni512(SB), NOSPLIT, $0-72
+	MOVQ         tw+56(FP), AX
+	MOVBQZX      AL, CX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, DX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, BX
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, SI
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, DI
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, R8
+	SHRQ         $0x08, AX
+	MOVBQZX      AL, AX
+	MOVQ         CX, X0
+	VPBROADCASTB X0, Z0
+	MOVQ         DX, X1
+	VPBROADCASTB X1, Z1
+	MOVQ         BX, X2
+	VPBROADCASTB X2, Z2
+	MOVQ         SI, X3
+	VPBROADCASTB X3, Z3
+	MOVQ         DI, X4
+	VPBROADCASTB X4, Z4
+	MOVQ         R8, X5
+	VPBROADCASTB X5, Z5
+	MOVQ         AX, X6
+	VPBROADCASTB X6, Z6
+	MOVQ         n+48(FP), AX
+	MOVQ         src_base+0(FP), CX
+	MOVQ         AX, DX
+	LEAQ         (CX)(DX*2), BX
+	ADDQ         DX, BX
+	LEAQ         (BX)(DX*2), SI
+	ADDQ         DX, SI
+	MOVQ         dst_base+24(FP), DI
+	MOVQ         (DI), R8
+	MOVQ         24(DI), R9
+	MOVQ         48(DI), R10
+	MOVQ         72(DI), R11
+	MOVQ         96(DI), R12
+	MOVQ         120(DI), R13
+	MOVQ         144(DI), R14
+	MOVQ         168(DI), DI
+
+chFFT8Out_gfni512_loop:
+	VMOVDQU64  (CX), Z7
+	VMOVDQU64  (CX)(DX*1), Z8
+	VMOVDQU64  (CX)(DX*2), Z9
+	VMOVDQU64  (BX), Z10
+	VMOVDQU64  (CX)(DX*4), Z11
+	VMOVDQU64  (BX)(DX*2), Z12
+	VMOVDQU64  (SI), Z13
+	VMOVDQU64  (SI)(DX*1), Z14
+	VGF2P8MULB Z0, Z11, Z15
+	VPXORQ     Z15, Z7, Z7
+	VPXORQ     Z7, Z11, Z11
+	VGF2P8MULB Z0, Z12, Z15
+	VPXORQ     Z15, Z8, Z8
+	VPXORQ     Z8, Z12, Z12
+	VGF2P8MULB Z0, Z13, Z15
+	VPXORQ     Z15, Z9, Z9
+	VPXORQ     Z9, Z13, Z13
+	VGF2P8MULB Z0, Z14, Z15
+	VPXORQ     Z15, Z10, Z10
+	VPXORQ     Z10, Z14, Z14
+	VGF2P8MULB Z1, Z9, Z15
+	VPXORQ     Z15, Z7, Z7
+	VPXORQ     Z7, Z9, Z9
+	VGF2P8MULB Z1, Z10, Z15
+	VPXORQ     Z15, Z8, Z8
+	VPXORQ     Z8, Z10, Z10
+	VGF2P8MULB Z2, Z13, Z15
+	VPXORQ     Z15, Z11, Z11
+	VPXORQ     Z11, Z13, Z13
+	VGF2P8MULB Z2, Z14, Z15
+	VPXORQ     Z15, Z12, Z12
+	VPXORQ     Z12, Z14, Z14
+	VGF2P8MULB Z3, Z8, Z15
+	VPXORQ     Z15, Z7, Z7
+	VPXORQ     Z7, Z8, Z8
+	VGF2P8MULB Z4, Z10, Z15
+	VPXORQ     Z15, Z9, Z9
+	VPXORQ     Z9, Z10, Z10
+	VGF2P8MULB Z5, Z12, Z15
+	VPXORQ     Z15, Z11, Z11
+	VPXORQ     Z11, Z12, Z12
+	VGF2P8MULB Z6, Z14, Z15
+	VPXORQ     Z15, Z13, Z13
+	VPXORQ     Z13, Z14, Z14
+	VMOVDQU64  Z7, (R8)
+	VMOVDQU64  Z8, (R9)
+	VMOVDQU64  Z9, (R10)
+	VMOVDQU64  Z10, (R11)
+	VMOVDQU64  Z11, (R12)
+	VMOVDQU64  Z12, (R13)
+	VMOVDQU64  Z13, (R14)
+	VMOVDQU64  Z14, (DI)
+	ADDQ       $0x40, CX
+	ADDQ       $0x40, BX
+	ADDQ       $0x40, SI
+	ADDQ       $0x40, R8
+	ADDQ       $0x40, R9
+	ADDQ       $0x40, R10
+	ADDQ       $0x40, R11
+	ADDQ       $0x40, R12
+	ADDQ       $0x40, R13
+	ADDQ       $0x40, R14
+	ADDQ       $0x40, DI
+	SUBQ       $0x40, AX
+	JNZ        chFFT8Out_gfni512_loop
+	VZEROUPPER
+	RET

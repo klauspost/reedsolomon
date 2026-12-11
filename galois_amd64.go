@@ -1,4 +1,4 @@
-//go:build !noasm && !appengine && !gccgo && !nopshufb
+//go:build !noasm && !appengine && !gccgo && !nopshufb && !nogen
 
 // Copyright 2015, Klaus Post, see LICENSE for details.
 
@@ -1166,4 +1166,238 @@ func mulgf8(out, in []byte, log_m ffe8, o *options) {
 	for i := range in {
 		out[i] = byte(mt[in[i]])
 	}
+}
+
+type (
+	chMulKernel   func(dst, src []byte, t uint32, tbl *[256][32]uint8)
+	chFFT2Kernel  func(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+	chFFT4Kernel  func(buf []byte, dist int, a, b, c uint32, tbl *[256][32]uint8)
+	chKernelTable struct {
+		mul, mulAdd [2]chMulKernel  // subfield, general
+		fft2, ifft2 [2]chFFT2Kernel // subfield, general
+		fft4, ifft4 [4]chFFT4Kernel // sss, sgg, ggg, zzs
+	}
+)
+
+var (
+	chAVX2 = chKernelTable{
+		mul:    [2]chMulKernel{chMul_avx2_s, chMul_avx2_g},
+		mulAdd: [2]chMulKernel{chMulAdd_avx2_s, chMulAdd_avx2_g},
+		fft2:   [2]chFFT2Kernel{chFFT2_avx2_s, chFFT2_avx2_g},
+		ifft2:  [2]chFFT2Kernel{chIFFT2_avx2_s, chIFFT2_avx2_g},
+		fft4:   [4]chFFT4Kernel{chFFT4_avx2_sss, chFFT4_avx2_sgg, chFFT4_avx2_ggg, chFFT4_avx2_zzs},
+		ifft4:  [4]chFFT4Kernel{chIFFT4_avx2_sss, chIFFT4_avx2_sgg, chIFFT4_avx2_ggg, chIFFT4_avx2_zzs},
+	}
+	chGFNI = chKernelTable{
+		mul:    [2]chMulKernel{chMul_gfni_s, chMul_gfni_g},
+		mulAdd: [2]chMulKernel{chMulAdd_gfni_s, chMulAdd_gfni_g},
+		fft2:   [2]chFFT2Kernel{chFFT2_gfni_s, chFFT2_gfni_g},
+		ifft2:  [2]chFFT2Kernel{chIFFT2_gfni_s, chIFFT2_gfni_g},
+		fft4:   [4]chFFT4Kernel{chFFT4_gfni_sss, chFFT4_gfni_sgg, chFFT4_gfni_ggg, chFFT4_gfni_zzs},
+		ifft4:  [4]chFFT4Kernel{chIFFT4_gfni_sss, chIFFT4_gfni_sgg, chIFFT4_gfni_ggg, chIFFT4_gfni_zzs},
+	}
+	chAVX512 = chKernelTable{
+		mul:    [2]chMulKernel{chMul_avx512_s, chMul_avx512_g},
+		mulAdd: [2]chMulKernel{chMulAdd_avx512_s, chMulAdd_avx512_g},
+		fft2:   [2]chFFT2Kernel{chFFT2_avx512_s, chFFT2_avx512_g},
+		ifft2:  [2]chFFT2Kernel{chIFFT2_avx512_s, chIFFT2_avx512_g},
+		fft4:   [4]chFFT4Kernel{chFFT4_avx512_sss, chFFT4_avx512_sgg, chFFT4_avx512_ggg, chFFT4_avx512_zzs},
+		ifft4:  [4]chFFT4Kernel{chIFFT4_avx512_sss, chIFFT4_avx512_sgg, chIFFT4_avx512_ggg, chIFFT4_avx512_zzs},
+	}
+	chGFNI512 = chKernelTable{
+		mul:    [2]chMulKernel{chMul_gfni512_s, chMul_gfni512_g},
+		mulAdd: [2]chMulKernel{chMulAdd_gfni512_s, chMulAdd_gfni512_g},
+		fft2:   [2]chFFT2Kernel{chFFT2_gfni512_s, chFFT2_gfni512_g},
+		ifft2:  [2]chFFT2Kernel{chIFFT2_gfni512_s, chIFFT2_gfni512_g},
+		fft4:   [4]chFFT4Kernel{chFFT4_gfni512_sss, chFFT4_gfni512_sgg, chFFT4_gfni512_ggg, chFFT4_gfni512_zzs},
+		ifft4:  [4]chFFT4Kernel{chIFFT4_gfni512_sss, chIFFT4_gfni512_sgg, chIFFT4_gfni512_ggg, chIFFT4_gfni512_zzs},
+	}
+)
+
+var (
+	chAVX2Fused = chFusedTable{
+		fft8:     chFFT8_avx2,
+		ifft8:    chIFFT8_avx2,
+		ifft8Acc: chIFFT8Acc_avx2,
+		fft8Oop:  chFFT8Oop_avx2,
+		ifft8In:  chIFFT8In_avx2,
+		fft8Out:  chFFT8Out_avx2,
+		xorMul:   chXorMul_avx2_g,
+		ifft4Acc: [2]func(buf, acc []byte, dist int, a, b, c uint32, tbl *[256][32]uint8){chIFFT4Acc_avx2_sss, chIFFT4Acc_avx2_ggg},
+		ifft4In:  [2]func(dst []byte, src [][]byte, n int, a, b, c uint32, tbl *[256][32]uint8){chIFFT4In_avx2_sss, chIFFT4In_avx2_ggg},
+		fft4Out:  [2]func(src []byte, dst [][]byte, n int, a, b, c uint32, tbl *[256][32]uint8){chFFT4Out_avx2_sss, chFFT4Out_avx2_ggg},
+		ifft2In:  [2]func(dst []byte, src [][]byte, n int, t uint32, tbl *[256][32]uint8){chIFFT2In_avx2_s, chIFFT2In_avx2_g},
+		fft2Out:  [2]func(src []byte, dst [][]byte, n int, t uint32, tbl *[256][32]uint8){chFFT2Out_avx2_s, chFFT2Out_avx2_g},
+	}
+	chGFNIFused = chFusedTable{
+		fft8:     chFFT8_gfni,
+		ifft8:    chIFFT8_gfni,
+		ifft8Acc: chIFFT8Acc_gfni,
+		fft8Oop:  chFFT8Oop_gfni,
+		ifft8In:  chIFFT8In_gfni,
+		fft8Out:  chFFT8Out_gfni,
+		xorMul:   chXorMul_gfni_g,
+		ifft4Acc: [2]func(buf, acc []byte, dist int, a, b, c uint32, tbl *[256][32]uint8){chIFFT4Acc_gfni_sss, chIFFT4Acc_gfni_ggg},
+		ifft4In:  [2]func(dst []byte, src [][]byte, n int, a, b, c uint32, tbl *[256][32]uint8){chIFFT4In_gfni_sss, chIFFT4In_gfni_ggg},
+		fft4Out:  [2]func(src []byte, dst [][]byte, n int, a, b, c uint32, tbl *[256][32]uint8){chFFT4Out_gfni_sss, chFFT4Out_gfni_ggg},
+		ifft2In:  [2]func(dst []byte, src [][]byte, n int, t uint32, tbl *[256][32]uint8){chIFFT2In_gfni_s, chIFFT2In_gfni_g},
+		fft2Out:  [2]func(src []byte, dst [][]byte, n int, t uint32, tbl *[256][32]uint8){chFFT2Out_gfni_s, chFFT2Out_gfni_g},
+	}
+	chAVX512Fused = chFusedTable{
+		fft8:     chFFT8_avx512,
+		ifft8:    chIFFT8_avx512,
+		ifft8Acc: chIFFT8Acc_avx512,
+		fft8Oop:  chFFT8Oop_avx512,
+		ifft8In:  chIFFT8In_avx512,
+		fft8Out:  chFFT8Out_avx512,
+		xorMul:   chXorMul_avx512_g,
+		ifft4Acc: [2]func(buf, acc []byte, dist int, a, b, c uint32, tbl *[256][32]uint8){chIFFT4Acc_avx512_sss, chIFFT4Acc_avx512_ggg},
+		ifft4In:  [2]func(dst []byte, src [][]byte, n int, a, b, c uint32, tbl *[256][32]uint8){chIFFT4In_avx512_sss, chIFFT4In_avx512_ggg},
+		fft4Out:  [2]func(src []byte, dst [][]byte, n int, a, b, c uint32, tbl *[256][32]uint8){chFFT4Out_avx512_sss, chFFT4Out_avx512_ggg},
+		ifft2In:  [2]func(dst []byte, src [][]byte, n int, t uint32, tbl *[256][32]uint8){chIFFT2In_avx512_s, chIFFT2In_avx512_g},
+		fft2Out:  [2]func(src []byte, dst [][]byte, n int, t uint32, tbl *[256][32]uint8){chFFT2Out_avx512_s, chFFT2Out_avx512_g},
+	}
+	chGFNI512Fused = chFusedTable{
+		fft8:     chFFT8_gfni512,
+		ifft8:    chIFFT8_gfni512,
+		ifft8Acc: chIFFT8Acc_gfni512,
+		fft8Oop:  chFFT8Oop_gfni512,
+		ifft8In:  chIFFT8In_gfni512,
+		fft8Out:  chFFT8Out_gfni512,
+		xorMul:   chXorMul_gfni512_g,
+		ifft4Acc: [2]func(buf, acc []byte, dist int, a, b, c uint32, tbl *[256][32]uint8){chIFFT4Acc_gfni512_sss, chIFFT4Acc_gfni512_ggg},
+		ifft4In:  [2]func(dst []byte, src [][]byte, n int, a, b, c uint32, tbl *[256][32]uint8){chIFFT4In_gfni512_sss, chIFFT4In_gfni512_ggg},
+		fft4Out:  [2]func(src []byte, dst [][]byte, n int, a, b, c uint32, tbl *[256][32]uint8){chFFT4Out_gfni512_sss, chFFT4Out_gfni512_ggg},
+		ifft2In:  [2]func(dst []byte, src [][]byte, n int, t uint32, tbl *[256][32]uint8){chIFFT2In_gfni512_s, chIFFT2In_gfni512_g},
+		fft2Out:  [2]func(src []byte, dst [][]byte, n int, t uint32, tbl *[256][32]uint8){chFFT2Out_gfni512_s, chFFT2Out_gfni512_g},
+	}
+)
+
+// chFusedFor returns the fused kernels of the instruction set chKernels picks.
+func chFusedFor(o *options) *chFusedTable {
+	switch chKernels(o) {
+	case &chGFNI512:
+		return &chGFNI512Fused
+	case &chGFNI:
+		return &chGFNIFused
+	case &chAVX512:
+		return &chAVX512Fused
+	case &chAVX2:
+		return &chAVX2Fused
+	}
+	return nil
+}
+
+// chKernels returns the kernels for the enabled instruction sets, or nil for pure Go.
+// The GFNI kernels are only used when GFNI is reported, never on AVX-512 alone.
+func chKernels(o *options) *chKernelTable {
+	switch {
+	case o.useAvx512GFNI && o.useAVX512:
+		return &chGFNI512
+	case o.useAvxGNFI && o.useAVX2:
+		return &chGFNI
+	case o.useAVX512:
+		return &chAVX512
+	case o.useAVX2:
+		return &chAVX2
+	}
+	return nil
+}
+
+func chMulSlice(dst, src []byte, t *chTwiddle, o *options) {
+	k := chKernels(o)
+	if k == nil {
+		chMulRef(dst, src, t)
+		return
+	}
+	chCheckLen(len(src))
+	dst = dst[:len(src)]
+	if raceEnabled {
+		raceReadSlice(src)
+		raceWriteSlice(dst)
+	}
+	k.mul[chKind(t)](dst, src, t.packed(), chNibble)
+}
+
+func chMulAddSlice(dst, src []byte, t *chTwiddle, o *options) {
+	k := chKernels(o)
+	if k == nil {
+		chMulAddRef(dst, src, t)
+		return
+	}
+	chCheckLen(len(src))
+	dst = dst[:len(src)]
+	if raceEnabled {
+		raceReadSlice(src)
+		raceWriteSlice(dst)
+	}
+	k.mulAdd[chKind(t)](dst, src, t.packed(), chNibble)
+}
+
+func chFFT2(s *chSlab, row, half int, t *chTwiddle, o *options) {
+	k := chKernels(o)
+	if k == nil {
+		chFFT2Ref(s, row, half, t)
+		return
+	}
+	dist := half * s.n
+	chCheckLen(dist)
+	buf := s.buf[row*s.n : row*s.n+2*dist]
+	if t.zero() {
+		sliceXor(buf[:dist], buf[dist:], o)
+		return
+	}
+	if raceEnabled {
+		raceWriteSlice(buf)
+	}
+	k.fft2[chKind(t)](buf, dist, t.packed(), chNibble)
+}
+
+func chIFFT2(s *chSlab, row, half int, t *chTwiddle, o *options) {
+	k := chKernels(o)
+	if k == nil {
+		chIFFT2Ref(s, row, half, t)
+		return
+	}
+	dist := half * s.n
+	chCheckLen(dist)
+	buf := s.buf[row*s.n : row*s.n+2*dist]
+	if t.zero() {
+		sliceXor(buf[:dist], buf[dist:], o)
+		return
+	}
+	if raceEnabled {
+		raceWriteSlice(buf)
+	}
+	k.ifft2[chKind(t)](buf, dist, t.packed(), chNibble)
+}
+
+func chFFT4(s *chSlab, row, q int, a, b, c *chTwiddle, o *options) {
+	k, v := chKernels(o), chKind4(a, b, c)
+	if k == nil || v < 0 {
+		chFFT4Ref(s, row, q, a, b, c)
+		return
+	}
+	dist := q * s.n
+	chCheckLen(dist)
+	buf := s.buf[row*s.n : row*s.n+4*dist]
+	if raceEnabled {
+		raceWriteSlice(buf)
+	}
+	k.fft4[v](buf, dist, a.packed(), b.packed(), c.packed(), chNibble)
+}
+
+func chIFFT4(s *chSlab, row, q int, a, b, c *chTwiddle, o *options) {
+	k, v := chKernels(o), chKind4(a, b, c)
+	if k == nil || v < 0 {
+		chIFFT4Ref(s, row, q, a, b, c)
+		return
+	}
+	dist := q * s.n
+	chCheckLen(dist)
+	buf := s.buf[row*s.n : row*s.n+4*dist]
+	if raceEnabled {
+		raceWriteSlice(buf)
+	}
+	k.ifft4[v](buf, dist, a.packed(), b.packed(), c.packed(), chNibble)
 }

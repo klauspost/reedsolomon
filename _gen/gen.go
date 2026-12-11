@@ -92,6 +92,9 @@ func main() {
 	genSwitch()
 	genGF16()
 	genGF8()
+	if pshufb {
+		genCheetah()
+	}
 
 	Generate()
 }

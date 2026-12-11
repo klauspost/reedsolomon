@@ -446,7 +446,7 @@ func buildXorMatrix(dataShards, totalShards int) (matrix, error) {
 // restrictions for a total larger than 256:
 //
 //   - Shard sizes must be multiple of 64
-//   - The methods Join/Split/Update/EncodeIdx are not supported
+//   - The methods Update/EncodeIdx are not supported, unless [WithCheetah] is used
 //
 // If no options are supplied, default options are used.
 func New(dataShards, parityShards int, opts ...Option) (Encoder, error) {
@@ -468,6 +468,9 @@ func New(dataShards, parityShards int, opts ...Option) (Encoder, error) {
 		return nil, ErrMaxShardNum
 	}
 	switch {
+	// Without parity shards every codec is a passthrough; the classic one handles that.
+	case o.withLeopard == leopardCheetah && parityShards > 0:
+		return newCheetah(dataShards, parityShards, o)
 	case o.withLeopard == leopardGF16 && parityShards > 0 || totShards > 256:
 		return newFF16(dataShards, parityShards, o)
 	case o.withLeopard == leopardAlways && parityShards > 0:
