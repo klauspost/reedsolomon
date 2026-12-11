@@ -1226,7 +1226,7 @@ func initMul16LUT() {
 			lut.Hi[i] = tmp[((i&15)+32)] ^ tmp[((i>>4)+48)]
 		}
 	}
-	if cpuid.CPU.Has(cpuid.SSSE3) || cpuid.CPU.Has(cpuid.AVX2) || cpuid.CPU.Has(cpuid.AVX512F) {
+	if cpuid.CPU.Has(cpuid.SSSE3) || cpuid.CPU.Has(cpuid.AVX2) || cpuid.CPU.Has(cpuid.AVX512F) || (pshufb && cpuid.CPU.Has(cpuid.ASIMD)) {
 		multiply256LUT = &[order][16 * 8]byte{}
 
 		for logM := range multiply256LUT[:] {
