@@ -2,6 +2,7 @@
 //+build !appengine
 //+build !gccgo
 //+build !nopshufb
+//+build !nogen
 
 // Copyright 2015, Klaus Post, see LICENSE for details.
 

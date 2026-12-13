@@ -36,6 +36,7 @@ type options struct {
 	forcedInversionCache bool
 	customMatrix         [][]byte
 	withLeopard          leopardMode
+	cheetahEngine        CheetahEngine
 	workAlloc            WorkAllocator
 
 	// stream options
@@ -79,6 +80,21 @@ const (
 	// leopardAlways uses 8-bit leopard for shards less than or equal to 256,
 	// 16-bit leopard otherwise.
 	leopardAlways
+	// leopardCheetah uses the Cheetah-RS engine in options.cheetahEngine.
+	leopardCheetah
+)
+
+// CheetahEngine selects a Cheetah-RS engine for [WithCheetah].
+// Each engine has its own wire format.
+type CheetahEngine uint8
+
+const (
+	// CheetahNone disables Cheetah-RS.
+	CheetahNone CheetahEngine = iota
+
+	// CheetahTowerLCH is the Tower-LCH engine (CHEETAH_ENGINE_TOWER_LCH): Reed-Solomon over
+	// GF(2^16) built as a tower over GF(2^8), up to 65536 shards in total.
+	CheetahTowerLCH
 )
 
 func init() {
@@ -314,6 +330,7 @@ func WithFastOneParityMatrix() Option {
 // It can be used for interoperability with libraries which generate
 // the matrix differently or to implement more complex coding schemes like LRC
 // (locally reconstructible codes).
+// Combined with [WithCheetah], [New] returns [ErrInvalidInput].
 func WithCustomMatrix(customMatrix [][]byte) Option {
 	return func(o *options) {
 		o.customMatrix = customMatrix
@@ -349,11 +366,35 @@ func WithLeopardGF(enabled bool) Option {
 	}
 }
 
-// WithWorkAllocator sets an external allocator for the leopard encoder's
+// WithCheetah uses a Cheetah-RS (https://github.com/catid/cheetah) engine for all shard
+// counts. Output is bit-compatible with cheetah when the same engine is selected there
+// explicitly; cheetah's automatic engine selection is not wire-stable.
+//
+// Shard sizes must be a multiple of 64 bytes. Encoding and reconstruction use
+// multiple goroutines, limited by [WithMaxGoroutines] and [WithMinSplitSize].
+// DecodeIdx and streaming are not supported.
+//
+// Of WithCheetah, [WithLeopardGF16] and [WithLeopardGF], the last one given applies.
+// CheetahNone reverts to the default codec selection. [WithCustomMatrix], [WithCauchyMatrix],
+// [WithJerasureMatrix] and [WithPAR1Matrix] select other codes: with them [New] returns
+// [ErrInvalidInput]. A single Cheetah parity shard is the XOR of the data shards, as with
+// [WithFastOneParityMatrix].
+func WithCheetah(engine CheetahEngine) Option {
+	return func(o *options) {
+		if engine == CheetahNone {
+			o.withLeopard = leopardAsNeeded
+		} else {
+			o.withLeopard = leopardCheetah
+		}
+		o.cheetahEngine = engine
+	}
+}
+
+// WithWorkAllocator sets an external allocator for the leopard and cheetah encoders'
 // temporary work buffers. When provided, the encoder calls [WorkAllocator.Get]
 // and [WorkAllocator.Put] instead of using its internal sync.Pool.
 //
-// This has no effect on non-leopard encoders.
+// This has no effect on the classic encoders.
 func WithWorkAllocator(alloc WorkAllocator) Option {
 	return func(o *options) {
 		o.workAlloc = alloc

@@ -203,6 +203,7 @@ func TestNewOverflowingShardCounts(t *testing.T) {
 			nil,
 			{WithLeopardGF16(true)},
 			{WithLeopardGF(true)},
+			{WithCheetah(CheetahTowerLCH)},
 			{WithCustomMatrix(customMatrix)},
 			{WithJerasureMatrix()},
 			{WithFastOneParityMatrix()},
@@ -416,7 +417,7 @@ func TestCustomMatrixExtraRows(t *testing.T) {
 // NewStream only supports the classic encoder; leopard options must not make
 // it fail the type assertion on the returned Encoder.
 func TestNewStreamLeopard(t *testing.T) {
-	for _, opt := range []Option{WithLeopardGF16(true), WithLeopardGF(true)} {
+	for _, opt := range []Option{WithLeopardGF16(true), WithLeopardGF(true), WithCheetah(CheetahTowerLCH)} {
 		if _, err := NewStream(10, 3, opt); !errors.Is(err, ErrNotSupported) {
 			t.Errorf("want ErrNotSupported, got %v", err)
 		}
@@ -450,16 +451,19 @@ func (shortAllocator) Get(n, size int) [][]byte { return AllocAligned(n, size-1)
 func (shortAllocator) Put([][]byte)             {}
 
 func TestWorkAllocatorContract(t *testing.T) {
-	for _, opt := range []Option{WithLeopardGF(true), WithLeopardGF16(true)} {
-		r, err := New(10, 4, opt, WithWorkAllocator(shortAllocator{}))
+	for _, opt := range []Option{WithLeopardGF(true), WithLeopardGF16(true), WithCheetah(CheetahTowerLCH)} {
+		r, err := New(10, 8, opt, WithWorkAllocator(shortAllocator{}))
 		if err != nil {
 			t.Fatal(err)
 		}
-		shards := AllocAligned(14, 64)
+		shards := AllocAligned(18, 64)
 		if err := r.Encode(shards); !errors.Is(err, ErrInvalidInput) {
 			t.Errorf("encode: want ErrInvalidInput, got %v", err)
 		}
-		shards[0] = nil
+		// Cheetah repairs up to chBaryMax lost shards without work buffers.
+		for i := range chBaryMax + 1 {
+			shards[i] = nil
+		}
 		if err := r.Reconstruct(shards); !errors.Is(err, ErrInvalidInput) {
 			t.Errorf("reconstruct: want ErrInvalidInput, got %v", err)
 		}

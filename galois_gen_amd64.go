@@ -3797,3 +3797,399 @@ func ifftDIT48_gfni_dst_6(dst [][]byte, work [][]byte, dist int, t01 uint64, t23
 
 //go:noescape
 func ifftDIT48_gfni_dst_7(dst [][]byte, work [][]byte, dist int, t01 uint64, t23 uint64, t02 uint64)
+
+//go:noescape
+func chXorMul_avx2_g(dst []byte, src []byte, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chMul_avx2_s(dst []byte, src []byte, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chMulAdd_avx2_s(dst []byte, src []byte, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT2_avx2_s(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT2_avx2_s(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT2In_avx2_s(dst []byte, src [][]byte, n int, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT2Out_avx2_s(src []byte, dst [][]byte, n int, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chMul_avx2_g(dst []byte, src []byte, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chMulAdd_avx2_g(dst []byte, src []byte, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT2_avx2_g(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT2_avx2_g(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT2In_avx2_g(dst []byte, src [][]byte, n int, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT2Out_avx2_g(src []byte, dst [][]byte, n int, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT4_avx2_sss(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT4_avx2_sss(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT4_avx2_sgg(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT4_avx2_sgg(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT4_avx2_ggg(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT4_avx2_ggg(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT4_avx2_zzs(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT4_avx2_zzs(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT4Acc_avx2_sss(buf []byte, acc []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT4In_avx2_sss(dst []byte, src [][]byte, n int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT4Out_avx2_sss(src []byte, dst [][]byte, n int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT4Acc_avx2_ggg(buf []byte, acc []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT4In_avx2_ggg(dst []byte, src [][]byte, n int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT4Out_avx2_ggg(src []byte, dst [][]byte, n int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT8_avx2(buf []byte, dist int, tw uint64, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT8_avx2(buf []byte, dist int, tw uint64, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT8Acc_avx2(buf []byte, acc []byte, dist int, tw uint64, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT8Oop_avx2(buf []byte, dst []byte, dist int, tw uint64, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT8In_avx2(dst []byte, src [][]byte, n int, tw uint64, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT8Out_avx2(src []byte, dst [][]byte, n int, tw uint64, tbl *[256][32]uint8)
+
+//go:noescape
+func chXorMul_gfni_g(dst []byte, src []byte, t uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chMul_gfni_s(dst []byte, src []byte, t uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chMulAdd_gfni_s(dst []byte, src []byte, t uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chFFT2_gfni_s(buf []byte, dist int, t uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT2_gfni_s(buf []byte, dist int, t uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT2In_gfni_s(dst []byte, src [][]byte, n int, t uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chFFT2Out_gfni_s(src []byte, dst [][]byte, n int, t uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chMul_gfni_g(dst []byte, src []byte, t uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chMulAdd_gfni_g(dst []byte, src []byte, t uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chFFT2_gfni_g(buf []byte, dist int, t uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT2_gfni_g(buf []byte, dist int, t uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT2In_gfni_g(dst []byte, src [][]byte, n int, t uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chFFT2Out_gfni_g(src []byte, dst [][]byte, n int, t uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chFFT4_gfni_sss(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT4_gfni_sss(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chFFT4_gfni_sgg(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT4_gfni_sgg(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chFFT4_gfni_ggg(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT4_gfni_ggg(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chFFT4_gfni_zzs(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT4_gfni_zzs(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT4Acc_gfni_sss(buf []byte, acc []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT4In_gfni_sss(dst []byte, src [][]byte, n int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chFFT4Out_gfni_sss(src []byte, dst [][]byte, n int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT4Acc_gfni_ggg(buf []byte, acc []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT4In_gfni_ggg(dst []byte, src [][]byte, n int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chFFT4Out_gfni_ggg(src []byte, dst [][]byte, n int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chFFT8_gfni(buf []byte, dist int, tw uint64, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT8_gfni(buf []byte, dist int, tw uint64, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT8Acc_gfni(buf []byte, acc []byte, dist int, tw uint64, _ *[256][32]uint8)
+
+//go:noescape
+func chFFT8Oop_gfni(buf []byte, dst []byte, dist int, tw uint64, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT8In_gfni(dst []byte, src [][]byte, n int, tw uint64, _ *[256][32]uint8)
+
+//go:noescape
+func chFFT8Out_gfni(src []byte, dst [][]byte, n int, tw uint64, _ *[256][32]uint8)
+
+//go:noescape
+func chXorMul_avx512_g(dst []byte, src []byte, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chMul_avx512_s(dst []byte, src []byte, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chMulAdd_avx512_s(dst []byte, src []byte, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT2_avx512_s(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT2_avx512_s(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT2In_avx512_s(dst []byte, src [][]byte, n int, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT2Out_avx512_s(src []byte, dst [][]byte, n int, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chMul_avx512_g(dst []byte, src []byte, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chMulAdd_avx512_g(dst []byte, src []byte, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT2_avx512_g(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT2_avx512_g(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT2In_avx512_g(dst []byte, src [][]byte, n int, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT2Out_avx512_g(src []byte, dst [][]byte, n int, t uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT4_avx512_sss(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT4_avx512_sss(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT4_avx512_sgg(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT4_avx512_sgg(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT4_avx512_ggg(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT4_avx512_ggg(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT4_avx512_zzs(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT4_avx512_zzs(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT4Acc_avx512_sss(buf []byte, acc []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT4In_avx512_sss(dst []byte, src [][]byte, n int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT4Out_avx512_sss(src []byte, dst [][]byte, n int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT4Acc_avx512_ggg(buf []byte, acc []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT4In_avx512_ggg(dst []byte, src [][]byte, n int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT4Out_avx512_ggg(src []byte, dst [][]byte, n int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT8_avx512(buf []byte, dist int, tw uint64, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT8_avx512(buf []byte, dist int, tw uint64, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT8Acc_avx512(buf []byte, acc []byte, dist int, tw uint64, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT8Oop_avx512(buf []byte, dst []byte, dist int, tw uint64, tbl *[256][32]uint8)
+
+//go:noescape
+func chIFFT8In_avx512(dst []byte, src [][]byte, n int, tw uint64, tbl *[256][32]uint8)
+
+//go:noescape
+func chFFT8Out_avx512(src []byte, dst [][]byte, n int, tw uint64, tbl *[256][32]uint8)
+
+//go:noescape
+func chXorMul_gfni512_g(dst []byte, src []byte, t uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chMul_gfni512_s(dst []byte, src []byte, t uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chMulAdd_gfni512_s(dst []byte, src []byte, t uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chFFT2_gfni512_s(buf []byte, dist int, t uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT2_gfni512_s(buf []byte, dist int, t uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT2In_gfni512_s(dst []byte, src [][]byte, n int, t uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chFFT2Out_gfni512_s(src []byte, dst [][]byte, n int, t uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chMul_gfni512_g(dst []byte, src []byte, t uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chMulAdd_gfni512_g(dst []byte, src []byte, t uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chFFT2_gfni512_g(buf []byte, dist int, t uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT2_gfni512_g(buf []byte, dist int, t uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT2In_gfni512_g(dst []byte, src [][]byte, n int, t uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chFFT2Out_gfni512_g(src []byte, dst [][]byte, n int, t uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chFFT4_gfni512_sss(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT4_gfni512_sss(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chFFT4_gfni512_sgg(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT4_gfni512_sgg(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chFFT4_gfni512_ggg(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT4_gfni512_ggg(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chFFT4_gfni512_zzs(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT4_gfni512_zzs(buf []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT4Acc_gfni512_sss(buf []byte, acc []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT4In_gfni512_sss(dst []byte, src [][]byte, n int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chFFT4Out_gfni512_sss(src []byte, dst [][]byte, n int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT4Acc_gfni512_ggg(buf []byte, acc []byte, dist int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT4In_gfni512_ggg(dst []byte, src [][]byte, n int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chFFT4Out_gfni512_ggg(src []byte, dst [][]byte, n int, a uint32, b uint32, c uint32, _ *[256][32]uint8)
+
+//go:noescape
+func chFFT8_gfni512(buf []byte, dist int, tw uint64, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT8_gfni512(buf []byte, dist int, tw uint64, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT8Acc_gfni512(buf []byte, acc []byte, dist int, tw uint64, _ *[256][32]uint8)
+
+//go:noescape
+func chFFT8Oop_gfni512(buf []byte, dst []byte, dist int, tw uint64, _ *[256][32]uint8)
+
+//go:noescape
+func chIFFT8In_gfni512(dst []byte, src [][]byte, n int, tw uint64, _ *[256][32]uint8)
+
+//go:noescape
+func chFFT8Out_gfni512(src []byte, dst [][]byte, n int, tw uint64, _ *[256][32]uint8)
