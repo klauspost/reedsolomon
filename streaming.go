@@ -572,7 +572,7 @@ func (r *rsStream) Join(dst io.Writer, shards []io.Reader, outSize int64) error 
 // 'ErrShortData' will be returned if it is unable to retrieve the
 // number of bytes indicated.
 func (r *rsStream) Split(data io.Reader, dst []io.Writer, size int64) error {
-	if size == 0 {
+	if size <= 0 {
 		return ErrShortData
 	}
 	if len(dst) != r.r.dataShards {
@@ -586,11 +586,14 @@ func (r *rsStream) Split(data io.Reader, dst []io.Writer, size int64) error {
 	}
 
 	// Calculate number of bytes per shard.
-	perShard := (size + int64(r.r.dataShards) - 1) / int64(r.r.dataShards)
+	perShard := (size-1)/int64(r.r.dataShards) + 1
 
-	// Pad data to r.Shards*perShard.
-	paddingSize := (int64(r.r.totalShards) * perShard) - size
-	data = io.MultiReader(data, io.LimitReader(zeroPaddingReader{}, paddingSize))
+	// Pad data to dataShards*perShard.
+	data = io.LimitReader(data, size)
+	if rem := size % int64(r.r.dataShards); rem != 0 {
+		paddingSize := int64(r.r.dataShards) - rem
+		data = io.MultiReader(data, io.LimitReader(zeroPaddingReader{}, paddingSize))
+	}
 
 	// Split into equal-length shards and copy.
 	for i := range dst {
