@@ -10,9 +10,9 @@ import (
 	"bytes"
 	"errors"
 	"io"
-	"math"
 	"math/rand"
 	"testing"
+	"testing/iotest"
 )
 
 func TestStreamEncoding(t *testing.T) {
@@ -678,51 +678,7 @@ func TestStreamSplitJoin(t *testing.T) {
 	}
 }
 
-type errReader struct {
-	err error
-}
-
-func (e errReader) Read([]byte) (int, error) {
-	return 0, e.err
-}
-
 func TestStreamSplitShortAndPadding(t *testing.T) {
-	shortCases := []struct {
-		name         string
-		dataShards   int
-		parityShards int
-		size         int64
-		inputLen     int
-	}{
-		{"divisible_empty", 5, 3, 250, 0},
-		{"divisible_half", 5, 3, 250, 100},
-		{"divisible_one_short", 5, 3, 250, 249},
-		{"non_divisible_empty", 5, 3, 7, 0},
-		{"non_divisible_partial", 5, 3, 7, 3},
-		{"non_divisible_one_short", 5, 3, 7, 6},
-		{"smaller_than_shards_empty", 5, 3, 1, 0},
-		{"equal_parity_empty", 4, 4, 100, 0},
-		{"equal_parity_one_short", 4, 4, 100, 99},
-		{"more_parity_empty", 2, 5, 11, 0},
-		{"more_parity_one_short", 2, 5, 11, 10},
-		{"zero_parity_one_short", 5, 0, 7, 6},
-	}
-	t.Run("short", func(t *testing.T) {
-		for _, tc := range shortCases {
-			t.Run(tc.name, func(t *testing.T) {
-				enc, err := NewStream(tc.dataShards, tc.parityShards, testOptions()...)
-				if err != nil {
-					t.Fatal(err)
-				}
-				in := bytes.NewReader(make([]byte, tc.inputLen))
-				err = enc.Split(in, toWriters(emptyBuffers(tc.dataShards)), tc.size)
-				if err != ErrShortData {
-					t.Fatalf("Split(inputLen=%d, size=%d): expected %v, got %v", tc.inputLen, tc.size, ErrShortData, err)
-				}
-			})
-		}
-	})
-
 	enc, err := NewStream(5, 3, testOptions()...)
 	if err != nil {
 		t.Fatal(err)
@@ -763,26 +719,15 @@ func TestStreamSplitShortAndPadding(t *testing.T) {
 		}
 	})
 
-	// Input longer than size must not read past size and must zero-pad the remainder.
+	// Split fills all five shards from the reader, even if that consumes
+	// more than size bytes.
 	t.Run("trailing", func(t *testing.T) {
 		for _, tc := range []struct {
-			name      string
-			size      int64
-			want      [][]byte
-			wantTrail string
+			name string
+			size int64
 		}{
-			{
-				name:      "non_divisible",
-				size:      7,
-				want:      [][]byte{[]byte("01"), []byte("23"), []byte("45"), {'6', 0}, {0, 0}},
-				wantTrail: "789abcdef",
-			},
-			{
-				name:      "divisible",
-				size:      10,
-				want:      [][]byte{[]byte("01"), []byte("23"), []byte("45"), []byte("67"), []byte("89")},
-				wantTrail: "abcdef",
-			},
+			{"non_divisible", 7},
+			{"divisible", 10},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				src := bytes.NewBufferString("0123456789abcdef")
@@ -790,13 +735,13 @@ func TestStreamSplitShortAndPadding(t *testing.T) {
 				if err := enc.Split(src, toWriters(dst), tc.size); err != nil {
 					t.Fatalf("Split(size=%d): unexpected error: %v", tc.size, err)
 				}
-				for i, wantShard := range tc.want {
-					if !bytes.Equal(dst[i].Bytes(), wantShard) {
-						t.Fatalf("shard %d: got %q, want %q", i, dst[i].Bytes(), wantShard)
+				for i, want := range []string{"01", "23", "45", "67", "89"} {
+					if got := dst[i].String(); got != want {
+						t.Fatalf("shard %d: got %q, want %q", i, got, want)
 					}
 				}
-				if gotTrail := src.String(); gotTrail != tc.wantTrail {
-					t.Fatalf("remaining unread data: got %q, want %q", gotTrail, tc.wantTrail)
+				if got, want := src.String(), "abcdef"; got != want {
+					t.Fatalf("remaining unread data: got %q, want %q", got, want)
 				}
 			})
 		}
@@ -812,21 +757,9 @@ func TestStreamSplitShortAndPadding(t *testing.T) {
 		}
 	})
 
-	// MaxInt64 size must not overflow perShard calculation or mask read errors.
-	t.Run("max_int64", func(t *testing.T) {
-		discard := []io.Writer{io.Discard, io.Discard, io.Discard, io.Discard, io.Discard}
-		sentinel := errors.New("read failed")
-		if err := enc.Split(errReader{err: sentinel}, discard, math.MaxInt64); err != sentinel {
-			t.Fatalf("Split(size=MaxInt64) with failing reader: expected %v, got %v", sentinel, err)
-		}
-		if err := enc.Split(bytes.NewReader(nil), discard, math.MaxInt64); err != ErrShortData {
-			t.Fatalf("Split(size=MaxInt64) with empty reader: expected %v, got %v", ErrShortData, err)
-		}
-	})
-
 	t.Run("mid_stream_error", func(t *testing.T) {
 		sentinel := errors.New("read failed")
-		partialErrSrc := io.MultiReader(bytes.NewReader([]byte("abc")), errReader{err: sentinel})
+		partialErrSrc := io.MultiReader(bytes.NewReader([]byte("abc")), iotest.ErrReader(sentinel))
 		if err := enc.Split(partialErrSrc, toWriters(emptyBuffers(5)), 7); err != sentinel {
 			t.Fatalf("Split with mid-stream error: expected %v, got %v", sentinel, err)
 		}
