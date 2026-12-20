@@ -246,43 +246,7 @@ func (r *leopardFF8) EncodeIdx(dataShard []byte, idx int, parity [][]byte) error
 }
 
 func (r *leopardFF8) Join(dst io.Writer, shards [][]byte, outSize int) error {
-	// Do we have enough shards?
-	if len(shards) < r.dataShards {
-		return ErrTooFewShards
-	}
-	shards = shards[:r.dataShards]
-
-	// Do we have enough data?
-	size := 0
-	for _, shard := range shards {
-		if shard == nil {
-			return ErrReconstructRequired
-		}
-		size += len(shard)
-
-		// Do we have enough data already?
-		if size >= outSize {
-			break
-		}
-	}
-	if size < outSize {
-		return ErrShortData
-	}
-
-	// Copy data to dst
-	write := outSize
-	for _, shard := range shards {
-		if write < len(shard) {
-			_, err := dst.Write(shard[:write])
-			return err
-		}
-		n, err := dst.Write(shard)
-		if err != nil {
-			return err
-		}
-		write -= n
-	}
-	return nil
+	return joinDataShards(dst, shards, outSize, r.dataShards)
 }
 
 func (r *leopardFF8) Update(shards [][]byte, newDatashards [][]byte) error {
