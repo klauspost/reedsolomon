@@ -1826,7 +1826,9 @@ func testEncoderReconstruct(t *testing.T, o ...Option) {
 
 	// Corrupt a shard
 	shards[0] = nil
-	shards[1][0], shards[1][500] = 75, 75
+	// XOR, so the bytes change whatever the random data holds.
+	shards[1][0] ^= 75
+	shards[1][500] ^= 75
 
 	// Should reconstruct (but with corrupted data)
 	err = enc.Reconstruct(shards)
