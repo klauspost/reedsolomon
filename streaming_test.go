@@ -676,6 +676,11 @@ func TestStreamSplitJoin(t *testing.T) {
 	if err != ErrShortData {
 		t.Errorf("expected %v, got %v", ErrShortData, err)
 	}
+
+	err = enc.Join(buf, toReaders(toBuffers(splits)), -1)
+	if err != ErrInvalidInput {
+		t.Errorf("expected %v, got %v", ErrInvalidInput, err)
+	}
 }
 
 func TestStreamSplitShortAndPadding(t *testing.T) {
@@ -747,12 +752,15 @@ func TestStreamSplitShortAndPadding(t *testing.T) {
 		}
 	})
 
-	// Non-positive sizes must return ErrShortData.
 	t.Run("non_positive", func(t *testing.T) {
 		for _, size := range []int64{0, -1, -2, -4, -5, -100} {
+			want := ErrInvalidInput
+			if size == 0 {
+				want = ErrShortData
+			}
 			err := enc.Split(bytes.NewReader([]byte("abcdef")), toWriters(emptyBuffers(5)), size)
-			if err != ErrShortData {
-				t.Errorf("Split(size=%d): expected %v, got %v", size, ErrShortData, err)
+			if err != want {
+				t.Errorf("Split(size=%d): expected %v, got %v", size, want, err)
 			}
 		}
 	})
