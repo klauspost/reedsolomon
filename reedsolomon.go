@@ -540,7 +540,7 @@ func New(dataShards, parityShards int, opts ...Option) (Encoder, error) {
 		} else {
 			divide += dataShards
 		}
-		if parityShards > codeGenMaxInputs {
+		if parityShards > codeGenMaxOutputs {
 			divide += codeGenMaxOutputs
 		} else {
 			divide += parityShards
