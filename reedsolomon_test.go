@@ -1931,6 +1931,47 @@ func TestSplitJoin(t *testing.T) {
 	}
 }
 
+func TestJoinNegativeOutSize(t *testing.T) {
+	cases := []struct {
+		name string
+		opts []Option
+	}{
+		{"default", testOptions()},
+		{"leopardFF8", append(testOptions(), WithLeopardGF(true))},
+		{"leopardFF16", append(testOptions(), WithLeopardGF16(true))},
+		{"cheetah", append(testOptions(), WithCheetah(CheetahTowerLCH))},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			enc, err := New(4, 2, tc.opts...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ext := enc.(Extensions)
+			data := make([]byte, ext.DataShards()*ext.ShardSizeMultiple())
+			fillRandom(data)
+			shards, err := enc.Split(data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var buf bytes.Buffer
+			if err := enc.Join(&buf, shards, -1); !errors.Is(err, ErrInvalidInput) {
+				t.Fatalf("expected ErrInvalidInput for negative outSize, got %v", err)
+			}
+			if buf.Len() != 0 {
+				t.Fatalf("expected 0 bytes written on error, got %d", buf.Len())
+			}
+			// Zero outSize remains valid and writes nothing.
+			if err := enc.Join(&buf, shards, 0); err != nil {
+				t.Fatalf("expected nil for outSize 0, got %v", err)
+			}
+			if buf.Len() != 0 {
+				t.Fatalf("expected 0 bytes written for outSize 0, got %d", buf.Len())
+			}
+		})
+	}
+}
+
 func TestCodeSomeShards(t *testing.T) {
 	var data = make([]byte, 250000)
 	fillRandom(data)

@@ -286,6 +286,9 @@ func (r *leopardFF16) Join(dst io.Writer, shards [][]byte, outSize int) error {
 
 // joinDataShards writes the first outSize bytes of the data shards to dst.
 func joinDataShards(dst io.Writer, shards [][]byte, outSize, dataShards int) error {
+	if outSize < 0 {
+		return ErrInvalidInput
+	}
 	// Do we have enough shards?
 	if len(shards) < dataShards {
 		return ErrTooFewShards
