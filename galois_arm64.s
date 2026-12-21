@@ -517,7 +517,7 @@ TBLADDR(w, $0, r)
 	TBLADDR(w, $8, r1)  \
 	TBLADDR(w, $16, r2)
 
-// func chMul_neon_s(dst []byte, src []byte, t uint32, tbl *[256][32]uint8)
+// func chMul_neon_s(dst []byte, src []byte, t uint32, tbl *chTables)
 TEXT ·chMul_neon_s(SB), NOSPLIT, $0-64
 	MOVD  dst_base+0(FP), R0
 	MOVD  src_base+24(FP), R1
@@ -537,7 +537,7 @@ mul_s_loop:
 	BNE    mul_s_loop
 	RET
 
-// func chMul_neon_g(dst []byte, src []byte, t uint32, tbl *[256][32]uint8)
+// func chMul_neon_g(dst []byte, src []byte, t uint32, tbl *chTables)
 TEXT ·chMul_neon_g(SB), NOSPLIT, $0-64
 	MOVD  dst_base+0(FP), R0
 	MOVD  src_base+24(FP), R1
@@ -568,7 +568,7 @@ mul_g_loop:
 	BNE    mul_g_loop
 	RET
 
-// func chMulAdd_neon_s(dst []byte, src []byte, t uint32, tbl *[256][32]uint8)
+// func chMulAdd_neon_s(dst []byte, src []byte, t uint32, tbl *chTables)
 TEXT ·chMulAdd_neon_s(SB), NOSPLIT, $0-64
 	MOVD  dst_base+0(FP), R0
 	MOVD  src_base+24(FP), R1
@@ -587,7 +587,7 @@ muladd_s_loop:
 	BNE    muladd_s_loop
 	RET
 
-// func chMulAdd_neon_g(dst []byte, src []byte, t uint32, tbl *[256][32]uint8)
+// func chMulAdd_neon_g(dst []byte, src []byte, t uint32, tbl *chTables)
 TEXT ·chMulAdd_neon_g(SB), NOSPLIT, $0-64
 	MOVD  dst_base+0(FP), R0
 	MOVD  src_base+24(FP), R1
@@ -608,7 +608,7 @@ muladd_g_loop:
 
 // Radix-2 kernels: x = buf[:dist], y = buf[dist:2*dist].
 
-// func chFFT2_neon_s(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+// func chFFT2_neon_s(buf []byte, dist int, t uint32, tbl *chTables)
 TEXT ·chFFT2_neon_s(SB), NOSPLIT, $0-48
 	MOVD  buf_base+0(FP), R0
 	MOVD  dist+24(FP), R2
@@ -628,7 +628,7 @@ fft2_s_loop:
 	BNE  fft2_s_loop
 	RET
 
-// func chFFT2_neon_g(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+// func chFFT2_neon_g(buf []byte, dist int, t uint32, tbl *chTables)
 TEXT ·chFFT2_neon_g(SB), NOSPLIT, $0-48
 	MOVD  buf_base+0(FP), R0
 	MOVD  dist+24(FP), R2
@@ -648,7 +648,7 @@ fft2_g_loop:
 	BNE  fft2_g_loop
 	RET
 
-// func chIFFT2_neon_s(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+// func chIFFT2_neon_s(buf []byte, dist int, t uint32, tbl *chTables)
 TEXT ·chIFFT2_neon_s(SB), NOSPLIT, $0-48
 	MOVD  buf_base+0(FP), R0
 	MOVD  dist+24(FP), R2
@@ -668,7 +668,7 @@ ifft2_s_loop:
 	BNE  ifft2_s_loop
 	RET
 
-// func chIFFT2_neon_g(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+// func chIFFT2_neon_g(buf []byte, dist int, t uint32, tbl *chTables)
 TEXT ·chIFFT2_neon_g(SB), NOSPLIT, $0-48
 	MOVD  buf_base+0(FP), R0
 	MOVD  dist+24(FP), R2
@@ -704,7 +704,7 @@ ifft2_g_loop:
 	STORE4P(R3, V12, V13, V14, V15) \
 	SUBS $64, R5
 
-// func chFFT4_neon_sss(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// func chFFT4_neon_sss(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *chTables)
 TEXT ·chFFT4_neon_sss(SB), NOSPLIT, $0-56
 	MOVD  buf_base+0(FP), R0
 	MOVD  dist+24(FP), R5
@@ -730,7 +730,7 @@ fft4_sss_loop:
 	BNE fft4_sss_loop
 	RET
 
-// func chFFT4_neon_sgg(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// func chFFT4_neon_sgg(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *chTables)
 TEXT ·chFFT4_neon_sgg(SB), NOSPLIT, $0-56
 	MOVD  buf_base+0(FP), R0
 	MOVD  dist+24(FP), R5
@@ -756,7 +756,7 @@ fft4_sgg_loop:
 	BNE fft4_sgg_loop
 	RET
 
-// func chFFT4_neon_ggg(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// func chFFT4_neon_ggg(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *chTables)
 TEXT ·chFFT4_neon_ggg(SB), NOSPLIT, $0-56
 	MOVD  buf_base+0(FP), R0
 	MOVD  dist+24(FP), R5
@@ -782,7 +782,7 @@ fft4_ggg_loop:
 	BNE fft4_ggg_loop
 	RET
 
-// func chFFT4_neon_zzs(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// func chFFT4_neon_zzs(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *chTables)
 TEXT ·chFFT4_neon_zzs(SB), NOSPLIT, $0-56
 	MOVD  buf_base+0(FP), R0
 	MOVD  dist+24(FP), R5
@@ -806,7 +806,7 @@ fft4_zzs_loop:
 	BNE fft4_zzs_loop
 	RET
 
-// func chIFFT4_neon_sss(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// func chIFFT4_neon_sss(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *chTables)
 TEXT ·chIFFT4_neon_sss(SB), NOSPLIT, $0-56
 	MOVD  buf_base+0(FP), R0
 	MOVD  dist+24(FP), R5
@@ -832,7 +832,7 @@ ifft4_sss_loop:
 	BNE ifft4_sss_loop
 	RET
 
-// func chIFFT4_neon_sgg(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// func chIFFT4_neon_sgg(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *chTables)
 TEXT ·chIFFT4_neon_sgg(SB), NOSPLIT, $0-56
 	MOVD  buf_base+0(FP), R0
 	MOVD  dist+24(FP), R5
@@ -858,7 +858,7 @@ ifft4_sgg_loop:
 	BNE ifft4_sgg_loop
 	RET
 
-// func chIFFT4_neon_ggg(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// func chIFFT4_neon_ggg(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *chTables)
 TEXT ·chIFFT4_neon_ggg(SB), NOSPLIT, $0-56
 	MOVD  buf_base+0(FP), R0
 	MOVD  dist+24(FP), R5
@@ -884,7 +884,7 @@ ifft4_ggg_loop:
 	BNE ifft4_ggg_loop
 	RET
 
-// func chIFFT4_neon_zzs(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *[256][32]uint8)
+// func chIFFT4_neon_zzs(buf []byte, dist int, a uint32, b uint32, c uint32, tbl *chTables)
 TEXT ·chIFFT4_neon_zzs(SB), NOSPLIT, $0-56
 	MOVD  buf_base+0(FP), R0
 	MOVD  dist+24(FP), R5

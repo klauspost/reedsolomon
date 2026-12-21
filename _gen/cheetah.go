@@ -15,7 +15,7 @@ import (
 
 // Kernels for the Cheetah-RS Tower-LCH codec (cheetah.go).
 //
-// Data is GF(2^16) over GF(2^8)/0x11B, 32 symbols per 64 bytes: 32 low bytes, then 32 high bytes.
+// Data is GF(2^16) over GF(2^8)/0x11D, 32 symbols per 64 bytes: 32 low bytes, then 32 high bytes.
 // A twiddle arrives packed as k0 | k1<<8 | k2<<16. A subfield ('s') twiddle multiplies both
 // halves by k0; a general ('g') one gives lo = a0·k0 ^ a1·k1, hi = a0·k0 ^ (a0^a1)·k2, which
 // is also correct for subfield and zero twiddles. A zero ('z') twiddle skips the multiply.
@@ -50,7 +50,7 @@ const (
 // chTwc holds the constants of one twiddle.
 type chTwc struct {
 	kind byte
-	mem  []Mem            // YMM: per GF(2^8) constant, VPSHUFB tables [lo|hi] or a broadcast for GFNI.
+	mem  []Mem            // YMM: per GF(2^8) constant, VPSHUFB tables [lo|hi] or a broadcast GFNI matrix.
 	regs []reg.VecVirtual // ZMM: VPSHUFB s:[lo hi] g:[Alo Ahi Blo Bhi]; GFNI s:[k] g:[A B].
 }
 
@@ -105,9 +105,9 @@ func newChGen(f chFamily) *chGen {
 	if !f.zmm {
 		g.frame = AllocLocal(9 * 32)
 	}
+	g.tbl = GP64()
+	Load(Param("tbl"), g.tbl)
 	if !f.gfni {
-		g.tbl = GP64()
-		Load(Param("tbl"), g.tbl)
 		if f.zmm {
 			g.mask = ZMM()
 		} else {
@@ -134,8 +134,7 @@ func (g *chGen) constant(kind byte, ks []reg.GPVirtual) chTwc {
 		for _, k := range ks {
 			y := YMM()
 			if g.f.gfni {
-				MOVQ(k, y.AsX())
-				VPBROADCASTB(y.AsX(), y)
+				VPBROADCASTQ(chMatrix(g.tbl, k), y)
 			} else {
 				VMOVDQU(Mem{Base: g.tbl, Index: k, Scale: 1}, y)
 			}
@@ -147,8 +146,7 @@ func (g *chGen) constant(kind byte, ks []reg.GPVirtual) chTwc {
 	case g.f.gfni:
 		bcast := func(k reg.GPVirtual) reg.VecVirtual {
 			z := ZMM()
-			MOVQ(k, z.AsX())
-			VPBROADCASTB(z.AsX(), z)
+			VPBROADCASTQ(chMatrix(g.tbl, k), z)
 			return z
 		}
 		if kind == 's' {
@@ -299,7 +297,7 @@ func (g *chGen) xor(dst, src chVal) {
 func (g *chGen) mul8(k Mem, v, out []reg.VecVirtual) {
 	if g.f.gfni {
 		for i := range v {
-			VGF2P8MULB(k, v[i], out[i])
+			VGF2P8AFFINEQB(U8(0), k, v[i], out[i])
 		}
 		return
 	}
@@ -369,15 +367,15 @@ func (g *chGen) mul(dst, src chVal, tw chTwc, add bool) {
 	case g.f.gfni && tw.kind == 's':
 		if add {
 			t := ZMM()
-			VGF2P8MULB(tw.regs[0], src[0], t)
+			VGF2P8AFFINEQB(U8(0), tw.regs[0], src[0], t)
 			VPXORQ(t, dst[0], dst[0])
 		} else {
-			VGF2P8MULB(tw.regs[0], src[0], dst[0])
+			VGF2P8AFFINEQB(U8(0), tw.regs[0], src[0], dst[0])
 		}
 	case g.f.gfni:
 		t1, t2 := ZMM(), ZMM()
-		VGF2P8MULB(tw.regs[0], src[0], t1)
-		VGF2P8MULB(tw.regs[1], chSwap(src[0]), t2)
+		VGF2P8AFFINEQB(U8(0), tw.regs[0], src[0], t1)
+		VGF2P8AFFINEQB(U8(0), tw.regs[1], chSwap(src[0]), t2)
 		combine(dst[0], t1, t2)
 	case tw.kind == 's':
 		lo, hi := g.nibbles(src[0])
@@ -440,17 +438,20 @@ func (g *chGen) network(r []chVal, tw []chTwc, inverse bool) {
 	}
 }
 
-func chSig(args string, f chFamily) string {
-	if f.gfni {
-		return "func(" + args + ", _ *[256][32]uint8)"
-	}
-	return "func(" + args + ", tbl *[256][32]uint8)"
+// chSig appends the table parameter, cheetah.go's chTables.
+func chSig(args string) string {
+	return "func(" + args + ", tbl *[320][32]uint8)"
+}
+
+// chMatrix addresses the GF2P8AFFINEQB matrix of the constant in k.
+func chMatrix(tbl, k reg.GPVirtual) Mem {
+	return Mem{Base: tbl, Index: k, Scale: 8, Disp: 256 * 32}
 }
 
 // genChMul generates op: Mul (dst = t·src), MulAdd (dst ^= t·src) or XorMul (dst = t·(dst^src)).
 func genChMul(f chFamily, kind byte, op string) {
 	name := fmt.Sprintf("ch%s_%s_%c", op, f.suffix, kind)
-	TEXT(name, attr.NOSPLIT, chSig("dst, src []byte, t uint32", f))
+	TEXT(name, attr.NOSPLIT, chSig("dst, src []byte, t uint32"))
 	Pragma("noescape")
 	Commentf("%s sets %s", name, map[string]string{
 		"Mul":    "dst = t·src. dst and src may be the same.",
@@ -506,7 +507,7 @@ func genChRadix(f chFamily, stages int, kinds string, inverse bool, mode chMode)
 		chIngress:    "dst []byte, src [][]byte, n int, ",
 		chEgress:     "src []byte, dst [][]byte, n int, ",
 	}[mode] + twArgs
-	TEXT(name, attr.NOSPLIT, chSig(args, f))
+	TEXT(name, attr.NOSPLIT, chSig(args))
 	Pragma("noescape")
 	g := newChGen(f)
 	var tws []chTwc

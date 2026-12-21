@@ -4,6 +4,7 @@ package reedsolomon
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"io"
 	"math"
@@ -969,17 +970,17 @@ var chZeroRow [16 << 10]byte
 // chFusedTable holds kernels that combine a butterfly group with loading, storing or
 // accumulating rows. See _gen/cheetah.go. Index 0 is the subfield variant, 1 the general one.
 type chFusedTable struct {
-	fft8, ifft8 func(buf []byte, dist int, tw uint64, tbl *[256][32]uint8)
-	ifft8Acc    func(buf, acc []byte, dist int, tw uint64, tbl *[256][32]uint8)
-	fft8Oop     func(buf, dst []byte, dist int, tw uint64, tbl *[256][32]uint8)
-	ifft8In     func(dst []byte, src [][]byte, n int, tw uint64, tbl *[256][32]uint8)
-	fft8Out     func(src []byte, dst [][]byte, n int, tw uint64, tbl *[256][32]uint8)
-	xorMul      func(dst, src []byte, t uint32, tbl *[256][32]uint8)
-	ifft4Acc    [2]func(buf, acc []byte, dist int, a, b, c uint32, tbl *[256][32]uint8)
-	ifft4In     [2]func(dst []byte, src [][]byte, n int, a, b, c uint32, tbl *[256][32]uint8)
-	fft4Out     [2]func(src []byte, dst [][]byte, n int, a, b, c uint32, tbl *[256][32]uint8)
-	ifft2In     [2]func(dst []byte, src [][]byte, n int, t uint32, tbl *[256][32]uint8)
-	fft2Out     [2]func(src []byte, dst [][]byte, n int, t uint32, tbl *[256][32]uint8)
+	fft8, ifft8 func(buf []byte, dist int, tw uint64, tbl *chTables)
+	ifft8Acc    func(buf, acc []byte, dist int, tw uint64, tbl *chTables)
+	fft8Oop     func(buf, dst []byte, dist int, tw uint64, tbl *chTables)
+	ifft8In     func(dst []byte, src [][]byte, n int, tw uint64, tbl *chTables)
+	fft8Out     func(src []byte, dst [][]byte, n int, tw uint64, tbl *chTables)
+	xorMul      func(dst, src []byte, t uint32, tbl *chTables)
+	ifft4Acc    [2]func(buf, acc []byte, dist int, a, b, c uint32, tbl *chTables)
+	ifft4In     [2]func(dst []byte, src [][]byte, n int, a, b, c uint32, tbl *chTables)
+	fft4Out     [2]func(src []byte, dst [][]byte, n int, a, b, c uint32, tbl *chTables)
+	ifft2In     [2]func(dst []byte, src [][]byte, n int, t uint32, tbl *chTables)
+	fft2Out     [2]func(src []byte, dst [][]byte, n int, t uint32, tbl *chTables)
 }
 
 // chLimit returns one past the last set entry of mask[:n], or n if mask is nil.
@@ -1576,26 +1577,31 @@ func (r *cheetahTower) parallel(size, slabRows int, fn func(s *chSlab, off, n in
 
 // Field arithmetic for the Cheetah-RS Tower-LCH codec (https://github.com/catid/cheetah).
 //
-// GF(2^8) uses the AES polynomial 0x11B, which is the one GFNI implements, unlike the
-// 0x11D tables used by the rest of this package. GF(2^16) is the quadratic tower
-// GF(2^8)[u]/(u²+u+α), α = 0x20, with a0+a1·u stored as a0 | a1<<8.
+// GF(2^8) uses the polynomial 0x11D of the rest of this package (cheetah v2.1.0 and earlier
+// used 0x11B). GF(2^16) is the quadratic tower GF(2^8)[u]/(u²+u+α), α = 0x20, with a0+a1·u
+// stored as a0 | a1<<8.
 // In shard memory 32 symbols form a 64-byte block: 32 low bytes, then 32 high bytes.
 
 const (
 	chAlpha     = 0x20
 	chModulus   = 65535
-	chGenerator = 0x108 // First primitive element >= 256, as cheetah picks it.
+	chGenerator = 0x104 // First primitive element >= 256, as cheetah picks it.
 )
 
-// Cantor basis of GF(2^8) under 0x11B. The GF(2^16) basis is chCantor8 followed by u·chCantor8.
-var chCantor8 = [8]uint16{0x01, 0xBC, 0x5C, 0x0C, 0xAE, 0x5A, 0x0E, 0x84}
+// Cantor basis of GF(2^8) under 0x11D. The GF(2^16) basis is chCantor8 followed by u·chCantor8.
+var chCantor8 = [8]uint16{0x01, 0xD7, 0x4E, 0x0A, 0xC5, 0x48, 0x09, 0xFA}
+
+// chTables is the constant table of the assembly kernels. For each GF(2^8) constant k, [k] holds
+// k·n for the low nibbles n (bytes 0-15) and k·(n<<4) (bytes 16-31), and byte 8192+8k holds the
+// GF2P8AFFINEQB matrix of k (gf2p811dMulMatrices[k]).
+type chTables = [256 + 64][32]byte
 
 var (
 	chOnce sync.Once
 	// chMul8[a][b] = a·b in GF(2^8).
-	chMul8 *[256][256]byte
-	// chNibble[k] holds k·n for the low nibbles n (bytes 0-15) and k·(n<<4) (bytes 16-31).
-	chNibble *[256][32]byte
+	chMul8 = &mulTable
+	// chNibble is the kernel table.
+	chNibble *chTables
 	// chExp/chLog over generator chGenerator. chExp[65535] == 1, so chExp[65535-log]
 	// is the inverse also for log == 0.
 	chExp, chLog *[65536]uint16
@@ -1635,22 +1641,6 @@ func (t chTwiddle) packed() uint32 {
 	return uint32(t.k0) | uint32(t.k1)<<8 | uint32(t.k2)<<16
 }
 
-func chGF8MulSlow(a, b byte) byte {
-	var r byte
-	for b != 0 {
-		if b&1 != 0 {
-			r ^= a
-		}
-		hi := a & 0x80
-		a <<= 1
-		if hi != 0 {
-			a ^= 0x1B
-		}
-		b >>= 1
-	}
-	return r
-}
-
 func chTowerMul(a, b uint16) uint16 {
 	a0, a1, b0, b1 := byte(a), byte(a>>8), byte(b), byte(b>>8)
 	p0 := chMul8[a0][b0]
@@ -1677,20 +1667,13 @@ func chBasis(i int) uint16 {
 
 func chInit() {
 	chOnce.Do(func() {
-		mul := new([256][256]byte)
-		for a := range 256 {
-			for b := range 256 {
-				mul[a][b] = chGF8MulSlow(byte(a), byte(b))
-			}
-		}
-		chMul8 = mul
-
-		nib := new([256][32]byte)
+		nib := new(chTables)
 		for k := range 256 {
 			for n := range 16 {
-				nib[k][n] = mul[k][n]
-				nib[k][16+n] = mul[k][n<<4]
+				nib[k][n] = mulTable[k][n]
+				nib[k][16+n] = mulTable[k][n<<4]
 			}
+			binary.LittleEndian.PutUint64(nib[256+k/4][k%4*8:], gf2p811dMulMatrices[k])
 		}
 		chNibble = nib
 
