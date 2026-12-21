@@ -71,13 +71,16 @@ type StreamEncoder interface {
 
 	// Split a an input stream into the number of shards given to the encoder.
 	//
-	// The data will be split into equally sized shards.
-	// If the data size isn't dividable by the number of shards,
-	// the last shard will contain extra zeros.
+	// The data will be split into equally sized shards of ceil(size/dataShards)
+	// bytes each. Split reads up to that many bytes per shard from data, which
+	// is up to dataShards-1 bytes more than size. If data has them, those extra
+	// bytes are consumed and stored in the last shards; otherwise the shards
+	// are padded with zeros.
 	//
 	// You must supply the total size of your input.
-	// 'ErrShortData' will be returned if it is unable to retrieve the
-	// number of bytes indicated.
+	// 'ErrShortData' is returned if size <= 0. If data has fewer than size
+	// bytes, the shards may be padded with zeros instead of returning
+	// 'ErrShortData', so check the input length yourself if it matters.
 	Split(data io.Reader, dst []io.Writer, size int64) (err error)
 
 	// Join the shards and write the data segment to dst.
@@ -564,15 +567,18 @@ func (r *rsStream) Join(dst io.Writer, shards []io.Reader, outSize int64) error 
 
 // Split a an input stream into the number of shards given to the encoder.
 //
-// The data will be split into equally sized shards.
-// If the data size isn't dividable by the number of shards,
-// the last shard will contain extra zeros.
+// The data will be split into equally sized shards of ceil(size/dataShards)
+// bytes each. Split reads up to that many bytes per shard from data, which
+// is up to dataShards-1 bytes more than size. If data has them, those extra
+// bytes are consumed and stored in the last shards; otherwise the shards
+// are padded with zeros.
 //
 // You must supply the total size of your input.
-// 'ErrShortData' will be returned if it is unable to retrieve the
-// number of bytes indicated.
+// 'ErrShortData' is returned if size <= 0. If data has fewer than size
+// bytes, the shards may be padded with zeros instead of returning
+// 'ErrShortData', so check the input length yourself if it matters.
 func (r *rsStream) Split(data io.Reader, dst []io.Writer, size int64) error {
-	if size == 0 {
+	if size <= 0 {
 		return ErrShortData
 	}
 	if len(dst) != r.r.dataShards {

@@ -8,9 +8,11 @@ package reedsolomon
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"math/rand"
 	"testing"
+	"testing/iotest"
 )
 
 func TestStreamEncoding(t *testing.T) {
@@ -674,6 +676,94 @@ func TestStreamSplitJoin(t *testing.T) {
 	if err != ErrShortData {
 		t.Errorf("expected %v, got %v", ErrShortData, err)
 	}
+}
+
+func TestStreamSplitShortAndPadding(t *testing.T) {
+	enc, err := NewStream(5, 3, testOptions()...)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Non-divisible exact-size inputs must match in-memory Split byte-for-byte and round-trip.
+	t.Run("exact_non_divisible", func(t *testing.T) {
+		memEnc, err := New(5, 3, testOptions()...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, size := range []int{1, 4, 5, 6, 7, 13} {
+			data := make([]byte, size)
+			for i := range data {
+				data[i] = byte(i + 1)
+			}
+			want, err := memEnc.Split(data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			gotBufs := emptyBuffers(5)
+			if err := enc.Split(bytes.NewReader(data), toWriters(gotBufs), int64(size)); err != nil {
+				t.Fatalf("Split(size=%d): unexpected error: %v", size, err)
+			}
+			got := toBytes(gotBufs)
+			for i := range 5 {
+				if !bytes.Equal(got[i], want[i]) {
+					t.Fatalf("Split(size=%d) shard %d: got %x, want %x", size, i, got[i], want[i])
+				}
+			}
+			var joined bytes.Buffer
+			if err := enc.Join(&joined, toReaders(toBuffers(got)), int64(size)); err != nil {
+				t.Fatalf("Join(size=%d): unexpected error: %v", size, err)
+			}
+			if !bytes.Equal(joined.Bytes(), data) {
+				t.Fatalf("Join(size=%d): got %x, want %x", size, joined.Bytes(), data)
+			}
+		}
+	})
+
+	// Split fills all five shards from the reader, even if that consumes
+	// more than size bytes.
+	t.Run("trailing", func(t *testing.T) {
+		for _, tc := range []struct {
+			name string
+			size int64
+		}{
+			{"non_divisible", 7},
+			{"divisible", 10},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				src := bytes.NewBufferString("0123456789abcdef")
+				dst := emptyBuffers(5)
+				if err := enc.Split(src, toWriters(dst), tc.size); err != nil {
+					t.Fatalf("Split(size=%d): unexpected error: %v", tc.size, err)
+				}
+				for i, want := range []string{"01", "23", "45", "67", "89"} {
+					if got := dst[i].String(); got != want {
+						t.Fatalf("shard %d: got %q, want %q", i, got, want)
+					}
+				}
+				if got, want := src.String(), "abcdef"; got != want {
+					t.Fatalf("remaining unread data: got %q, want %q", got, want)
+				}
+			})
+		}
+	})
+
+	// Non-positive sizes must return ErrShortData.
+	t.Run("non_positive", func(t *testing.T) {
+		for _, size := range []int64{0, -1, -2, -4, -5, -100} {
+			err := enc.Split(bytes.NewReader([]byte("abcdef")), toWriters(emptyBuffers(5)), size)
+			if err != ErrShortData {
+				t.Errorf("Split(size=%d): expected %v, got %v", size, ErrShortData, err)
+			}
+		}
+	})
+
+	t.Run("mid_stream_error", func(t *testing.T) {
+		sentinel := errors.New("read failed")
+		partialErrSrc := io.MultiReader(bytes.NewReader([]byte("abc")), iotest.ErrReader(sentinel))
+		if err := enc.Split(partialErrSrc, toWriters(emptyBuffers(5)), 7); err != sentinel {
+			t.Fatalf("Split with mid-stream error: expected %v, got %v", sentinel, err)
+		}
+	})
 }
 
 func TestNewStream(t *testing.T) {
