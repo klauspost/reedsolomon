@@ -2,11 +2,108 @@ package reedsolomon
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
+	"flag"
+	"fmt"
+	"go/constant"
+	"go/token"
+	"go/types"
+	"io/fs"
 	"math/rand/v2"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
+
+var addFuzzSeeds = flag.String("add-fuzz-seeds", "", "Merge the FuzzEncoding corpus files in this directory into "+fuzzSeedsFile)
+
+// fuzzSeedsFile holds the FuzzEncoding seed corpus as uvarints: fuzzParams, then the
+// parameters of every input in order. The int64 seed is zigzag-encoded as by
+// binary.AppendVarint, because the fuzzer favors small negative seeds.
+// Thousands of inputs stay small this way; TestAddFuzzSeeds adds to it.
+const fuzzSeedsFile = "testdata/FuzzEncoding.seeds"
+
+const fuzzParams = 9
+
+func readFuzzSeeds() ([][fuzzParams]uint64, error) {
+	b, err := os.ReadFile(fuzzSeedsFile)
+	if err != nil {
+		return nil, err
+	}
+	var vals []uint64
+	for len(b) > 0 {
+		v, n := binary.Uvarint(b)
+		if n <= 0 {
+			return nil, fmt.Errorf("%s: bad uvarint", fuzzSeedsFile)
+		}
+		vals = append(vals, v)
+		b = b[n:]
+	}
+	if len(vals) == 0 || vals[0] != fuzzParams || (len(vals)-1)%fuzzParams != 0 {
+		return nil, fmt.Errorf("%s: does not hold %d values per input", fuzzSeedsFile, fuzzParams)
+	}
+	seeds := make([][fuzzParams]uint64, (len(vals)-1)/fuzzParams)
+	for i := range seeds {
+		copy(seeds[i][:], vals[1+i*fuzzParams:])
+	}
+	return seeds, nil
+}
+
+// TestAddFuzzSeeds merges the corpus files in the -add-fuzz-seeds directory into
+// fuzzSeedsFile. Fuzzing collects them in
+// $(go env GOCACHE)/fuzz/github.com/klauspost/reedsolomon/FuzzEncoding.
+func TestAddFuzzSeeds(t *testing.T) {
+	if *addFuzzSeeds == "" {
+		t.Skip("-add-fuzz-seeds not set")
+	}
+	seeds, err := readFuzzSeeds()
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		t.Fatal(err)
+	}
+	files, err := os.ReadDir(*addFuzzSeeds)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, fi := range files {
+		b, err := os.ReadFile(filepath.Join(*addFuzzSeeds, fi.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+		if len(lines) != fuzzParams+1 || strings.TrimSpace(lines[0]) != "go test fuzz v1" {
+			t.Fatalf("%s: not a FuzzEncoding input", fi.Name())
+		}
+		var s [fuzzParams]uint64
+		for i, l := range lines[1:] {
+			// Every line is a conversion such as byte('\x00'): a Go constant expression.
+			tv, err := types.Eval(token.NewFileSet(), nil, token.NoPos, l)
+			v, exact := constant.Int64Val(constant.ToInt(tv.Value))
+			if err != nil || !exact {
+				t.Fatalf("%s: %q: not an integer: %v", fi.Name(), l, err)
+			}
+			if i == fuzzParams-1 {
+				v = v<<1 ^ v>>63
+			}
+			s[i] = uint64(v)
+		}
+		seeds = append(seeds, s)
+	}
+	slices.SortFunc(seeds, func(a, b [fuzzParams]uint64) int { return slices.Compare(a[:], b[:]) })
+	seeds = slices.Compact(seeds)
+	out := binary.AppendUvarint(nil, fuzzParams)
+	for _, s := range seeds {
+		for _, v := range s {
+			out = binary.AppendUvarint(out, v)
+		}
+	}
+	if err := os.WriteFile(fuzzSeedsFile, out, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("%s: %d inputs, %d bytes", fuzzSeedsFile, len(seeds), len(out))
+}
 
 // FuzzEncoding runs one configuration with every instruction set level the CPU
 // supports, plus a fuzzed set of disabled instruction sets, since the cumulative
@@ -47,8 +144,25 @@ func FuzzEncoding(f *testing.F) {
 	f.Add(uint16(1000), uint16(200), uint32(64), uint8(6), uint8(0x04), uint8(0), uint16(0), uint16(150), int64(9))
 	f.Add(uint16(5), uint16(0), uint32(100), uint8(0), uint8(0), uint8(0), uint16(0), uint16(1), int64(10))
 	f.Add(uint16(3), uint16(2), uint32(50), uint8(1), uint8(0), uint8(0), uint16(0), uint16(3), int64(11))
+	// Replaying thousands of inputs is too slow for the -short runs, -race among them.
+	if !testing.Short() {
+		seeds, err := readFuzzSeeds()
+		if err != nil {
+			f.Fatal(err)
+		}
+		for _, s := range seeds {
+			f.Add(uint16(s[0]), uint16(s[1]), uint32(s[2]), uint8(s[3]), uint8(s[4]), uint8(s[5]), uint16(s[6]), uint16(s[7]), int64(s[8]>>1)^-int64(s[8]&1))
+		}
+	}
 
 	f.Fuzz(func(t *testing.T, data, parity uint16, size uint32, codec, isaMask, goroutines uint8, minSplit, lost uint16, seed int64) {
+		// A failing seed is only reported by index, and fuzzing writes no file for it.
+		t.Cleanup(func() {
+			if t.Failed() {
+				t.Logf("input: f.Add(uint16(%d), uint16(%d), uint32(%d), uint8(%d), uint8(%#x), uint8(%d), uint16(%d), uint16(%d), int64(%d))",
+					data, parity, size, codec, isaMask, goroutines, minSplit, lost, seed)
+			}
+		})
 		d, p := int(data), int(parity)
 		total := d + p
 		if size == 0 || uint64(size)*uint64(total) > maxBytes {
