@@ -121,6 +121,10 @@ func FuzzEncoding(f *testing.F) {
 		{WithCheetah(CheetahTowerLCH)},
 	}
 	ladder := isaLadder()
+	// One work allocator for every encoder. With one each, the pool of an encoder that is
+	// already gone still holds its buffers through the next GC; at 7 encoders per input
+	// that kept ~600 MB live per fuzz worker, against 80 MB shared.
+	work := &defaultWorkAllocator{}
 
 	const maxBytes, guard = 1 << 20, 64
 	// Shard contents are slices of one random pool, and the buffers are reused: generating
@@ -182,7 +186,7 @@ func FuzzEncoding(f *testing.F) {
 		var runs []run
 		for _, isa := range append(slices.Clone(ladder), mixed) {
 			opts := slices.Concat(codecs[int(codec)%len(codecs)],
-				[]Option{WithMaxGoroutines(int(goroutines)), WithMinSplitSize(int(minSplit))},
+				[]Option{WithMaxGoroutines(int(goroutines)), WithMinSplitSize(int(minSplit)), WithWorkAllocator(work)},
 				isa, isaOptions())
 			o := defaultOptions
 			for _, fn := range opts {
