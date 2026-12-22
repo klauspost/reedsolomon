@@ -140,3 +140,27 @@ jobs:
         run: |
           git diff
           test -z "$(git status --porcelain)"
+
+  fuzz:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    env:
+      CGO_ENABLED: 0
+    runs-on: ${{ matrix.os }}
+    steps:
+    - name: Set up Go
+      uses: actions/setup-go@v2
+      with:
+        go-version: 1.27.x
+
+    - name: Checkout code
+      uses: actions/checkout@v2
+
+    - name: Fuzz
+      run: go test -run '^$' -fuzz FuzzEncoding -fuzztime 5m .
+
+    # go test only names the file it wrote the failing input to.
+    - name: Failing input
+      if: failure()
+      run: git ls-files --others testdata | xargs -r tail -n +1
