@@ -102,7 +102,9 @@ type Encoder interface {
 	// New parity shards will in shards[DataShards:]
 	// Update is very useful if DataShards much larger than ParityShards and changed data shards is few.
 	// It will be faster than Encode and will not need read all data shards to encode.
-	// Note that the data shards in shards will *not* be updated.
+	// Update does not write the new data into shards; replace those data shards yourself afterwards.
+	// Old data shards that have a replacement in newDatashards may be overwritten with
+	// unspecified content, so do not rely on their old data after the call.
 	Update(shards [][]byte, newDatashards [][]byte) error
 
 	// Split a data slice into the number of shards given to the encoder,
