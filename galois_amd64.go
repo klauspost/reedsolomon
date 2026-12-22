@@ -1169,9 +1169,9 @@ func mulgf8(out, in []byte, log_m ffe8, o *options) {
 }
 
 type (
-	chMulKernel   func(dst, src []byte, t uint32, tbl *[256][32]uint8)
-	chFFT2Kernel  func(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
-	chFFT4Kernel  func(buf []byte, dist int, a, b, c uint32, tbl *[256][32]uint8)
+	chMulKernel   func(dst, src []byte, t uint32, tbl *chTables)
+	chFFT2Kernel  func(buf []byte, dist int, t uint32, tbl *chTables)
+	chFFT4Kernel  func(buf []byte, dist int, a, b, c uint32, tbl *chTables)
 	chKernelTable struct {
 		mul, mulAdd [2]chMulKernel  // subfield, general
 		fft2, ifft2 [2]chFFT2Kernel // subfield, general
@@ -1223,11 +1223,11 @@ var (
 		ifft8In:  chIFFT8In_avx2,
 		fft8Out:  chFFT8Out_avx2,
 		xorMul:   chXorMul_avx2_g,
-		ifft4Acc: [2]func(buf, acc []byte, dist int, a, b, c uint32, tbl *[256][32]uint8){chIFFT4Acc_avx2_sss, chIFFT4Acc_avx2_ggg},
-		ifft4In:  [2]func(dst []byte, src [][]byte, n int, a, b, c uint32, tbl *[256][32]uint8){chIFFT4In_avx2_sss, chIFFT4In_avx2_ggg},
-		fft4Out:  [2]func(src []byte, dst [][]byte, n int, a, b, c uint32, tbl *[256][32]uint8){chFFT4Out_avx2_sss, chFFT4Out_avx2_ggg},
-		ifft2In:  [2]func(dst []byte, src [][]byte, n int, t uint32, tbl *[256][32]uint8){chIFFT2In_avx2_s, chIFFT2In_avx2_g},
-		fft2Out:  [2]func(src []byte, dst [][]byte, n int, t uint32, tbl *[256][32]uint8){chFFT2Out_avx2_s, chFFT2Out_avx2_g},
+		ifft4Acc: [2]func(buf, acc []byte, dist int, a, b, c uint32, tbl *chTables){chIFFT4Acc_avx2_sss, chIFFT4Acc_avx2_ggg},
+		ifft4In:  [2]func(dst []byte, src [][]byte, n int, a, b, c uint32, tbl *chTables){chIFFT4In_avx2_sss, chIFFT4In_avx2_ggg},
+		fft4Out:  [2]func(src []byte, dst [][]byte, n int, a, b, c uint32, tbl *chTables){chFFT4Out_avx2_sss, chFFT4Out_avx2_ggg},
+		ifft2In:  [2]func(dst []byte, src [][]byte, n int, t uint32, tbl *chTables){chIFFT2In_avx2_s, chIFFT2In_avx2_g},
+		fft2Out:  [2]func(src []byte, dst [][]byte, n int, t uint32, tbl *chTables){chFFT2Out_avx2_s, chFFT2Out_avx2_g},
 	}
 	chGFNIFused = chFusedTable{
 		fft8:     chFFT8_gfni,
@@ -1237,11 +1237,11 @@ var (
 		ifft8In:  chIFFT8In_gfni,
 		fft8Out:  chFFT8Out_gfni,
 		xorMul:   chXorMul_gfni_g,
-		ifft4Acc: [2]func(buf, acc []byte, dist int, a, b, c uint32, tbl *[256][32]uint8){chIFFT4Acc_gfni_sss, chIFFT4Acc_gfni_ggg},
-		ifft4In:  [2]func(dst []byte, src [][]byte, n int, a, b, c uint32, tbl *[256][32]uint8){chIFFT4In_gfni_sss, chIFFT4In_gfni_ggg},
-		fft4Out:  [2]func(src []byte, dst [][]byte, n int, a, b, c uint32, tbl *[256][32]uint8){chFFT4Out_gfni_sss, chFFT4Out_gfni_ggg},
-		ifft2In:  [2]func(dst []byte, src [][]byte, n int, t uint32, tbl *[256][32]uint8){chIFFT2In_gfni_s, chIFFT2In_gfni_g},
-		fft2Out:  [2]func(src []byte, dst [][]byte, n int, t uint32, tbl *[256][32]uint8){chFFT2Out_gfni_s, chFFT2Out_gfni_g},
+		ifft4Acc: [2]func(buf, acc []byte, dist int, a, b, c uint32, tbl *chTables){chIFFT4Acc_gfni_sss, chIFFT4Acc_gfni_ggg},
+		ifft4In:  [2]func(dst []byte, src [][]byte, n int, a, b, c uint32, tbl *chTables){chIFFT4In_gfni_sss, chIFFT4In_gfni_ggg},
+		fft4Out:  [2]func(src []byte, dst [][]byte, n int, a, b, c uint32, tbl *chTables){chFFT4Out_gfni_sss, chFFT4Out_gfni_ggg},
+		ifft2In:  [2]func(dst []byte, src [][]byte, n int, t uint32, tbl *chTables){chIFFT2In_gfni_s, chIFFT2In_gfni_g},
+		fft2Out:  [2]func(src []byte, dst [][]byte, n int, t uint32, tbl *chTables){chFFT2Out_gfni_s, chFFT2Out_gfni_g},
 	}
 	chAVX512Fused = chFusedTable{
 		fft8:     chFFT8_avx512,
@@ -1251,11 +1251,11 @@ var (
 		ifft8In:  chIFFT8In_avx512,
 		fft8Out:  chFFT8Out_avx512,
 		xorMul:   chXorMul_avx512_g,
-		ifft4Acc: [2]func(buf, acc []byte, dist int, a, b, c uint32, tbl *[256][32]uint8){chIFFT4Acc_avx512_sss, chIFFT4Acc_avx512_ggg},
-		ifft4In:  [2]func(dst []byte, src [][]byte, n int, a, b, c uint32, tbl *[256][32]uint8){chIFFT4In_avx512_sss, chIFFT4In_avx512_ggg},
-		fft4Out:  [2]func(src []byte, dst [][]byte, n int, a, b, c uint32, tbl *[256][32]uint8){chFFT4Out_avx512_sss, chFFT4Out_avx512_ggg},
-		ifft2In:  [2]func(dst []byte, src [][]byte, n int, t uint32, tbl *[256][32]uint8){chIFFT2In_avx512_s, chIFFT2In_avx512_g},
-		fft2Out:  [2]func(src []byte, dst [][]byte, n int, t uint32, tbl *[256][32]uint8){chFFT2Out_avx512_s, chFFT2Out_avx512_g},
+		ifft4Acc: [2]func(buf, acc []byte, dist int, a, b, c uint32, tbl *chTables){chIFFT4Acc_avx512_sss, chIFFT4Acc_avx512_ggg},
+		ifft4In:  [2]func(dst []byte, src [][]byte, n int, a, b, c uint32, tbl *chTables){chIFFT4In_avx512_sss, chIFFT4In_avx512_ggg},
+		fft4Out:  [2]func(src []byte, dst [][]byte, n int, a, b, c uint32, tbl *chTables){chFFT4Out_avx512_sss, chFFT4Out_avx512_ggg},
+		ifft2In:  [2]func(dst []byte, src [][]byte, n int, t uint32, tbl *chTables){chIFFT2In_avx512_s, chIFFT2In_avx512_g},
+		fft2Out:  [2]func(src []byte, dst [][]byte, n int, t uint32, tbl *chTables){chFFT2Out_avx512_s, chFFT2Out_avx512_g},
 	}
 	chGFNI512Fused = chFusedTable{
 		fft8:     chFFT8_gfni512,
@@ -1265,11 +1265,11 @@ var (
 		ifft8In:  chIFFT8In_gfni512,
 		fft8Out:  chFFT8Out_gfni512,
 		xorMul:   chXorMul_gfni512_g,
-		ifft4Acc: [2]func(buf, acc []byte, dist int, a, b, c uint32, tbl *[256][32]uint8){chIFFT4Acc_gfni512_sss, chIFFT4Acc_gfni512_ggg},
-		ifft4In:  [2]func(dst []byte, src [][]byte, n int, a, b, c uint32, tbl *[256][32]uint8){chIFFT4In_gfni512_sss, chIFFT4In_gfni512_ggg},
-		fft4Out:  [2]func(src []byte, dst [][]byte, n int, a, b, c uint32, tbl *[256][32]uint8){chFFT4Out_gfni512_sss, chFFT4Out_gfni512_ggg},
-		ifft2In:  [2]func(dst []byte, src [][]byte, n int, t uint32, tbl *[256][32]uint8){chIFFT2In_gfni512_s, chIFFT2In_gfni512_g},
-		fft2Out:  [2]func(src []byte, dst [][]byte, n int, t uint32, tbl *[256][32]uint8){chFFT2Out_gfni512_s, chFFT2Out_gfni512_g},
+		ifft4Acc: [2]func(buf, acc []byte, dist int, a, b, c uint32, tbl *chTables){chIFFT4Acc_gfni512_sss, chIFFT4Acc_gfni512_ggg},
+		ifft4In:  [2]func(dst []byte, src [][]byte, n int, a, b, c uint32, tbl *chTables){chIFFT4In_gfni512_sss, chIFFT4In_gfni512_ggg},
+		fft4Out:  [2]func(src []byte, dst [][]byte, n int, a, b, c uint32, tbl *chTables){chFFT4Out_gfni512_sss, chFFT4Out_gfni512_ggg},
+		ifft2In:  [2]func(dst []byte, src [][]byte, n int, t uint32, tbl *chTables){chIFFT2In_gfni512_s, chIFFT2In_gfni512_g},
+		fft2Out:  [2]func(src []byte, dst [][]byte, n int, t uint32, tbl *chTables){chFFT2Out_gfni512_s, chFFT2Out_gfni512_g},
 	}
 )
 

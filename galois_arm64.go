@@ -278,52 +278,52 @@ func ifftDIT48Dst(dst, work [][]byte, dist int, log_m01, log_m23, log_m02 ffe8, 
 }
 
 //go:noescape
-func chMul_neon_s(dst, src []byte, t uint32, tbl *[256][32]uint8)
+func chMul_neon_s(dst, src []byte, t uint32, tbl *chTables)
 
 //go:noescape
-func chMul_neon_g(dst, src []byte, t uint32, tbl *[256][32]uint8)
+func chMul_neon_g(dst, src []byte, t uint32, tbl *chTables)
 
 //go:noescape
-func chMulAdd_neon_s(dst, src []byte, t uint32, tbl *[256][32]uint8)
+func chMulAdd_neon_s(dst, src []byte, t uint32, tbl *chTables)
 
 //go:noescape
-func chMulAdd_neon_g(dst, src []byte, t uint32, tbl *[256][32]uint8)
+func chMulAdd_neon_g(dst, src []byte, t uint32, tbl *chTables)
 
 //go:noescape
-func chFFT2_neon_s(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+func chFFT2_neon_s(buf []byte, dist int, t uint32, tbl *chTables)
 
 //go:noescape
-func chFFT2_neon_g(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+func chFFT2_neon_g(buf []byte, dist int, t uint32, tbl *chTables)
 
 //go:noescape
-func chIFFT2_neon_s(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+func chIFFT2_neon_s(buf []byte, dist int, t uint32, tbl *chTables)
 
 //go:noescape
-func chIFFT2_neon_g(buf []byte, dist int, t uint32, tbl *[256][32]uint8)
+func chIFFT2_neon_g(buf []byte, dist int, t uint32, tbl *chTables)
 
 //go:noescape
-func chFFT4_neon_sss(buf []byte, dist int, a, b, c uint32, tbl *[256][32]uint8)
+func chFFT4_neon_sss(buf []byte, dist int, a, b, c uint32, tbl *chTables)
 
 //go:noescape
-func chFFT4_neon_sgg(buf []byte, dist int, a, b, c uint32, tbl *[256][32]uint8)
+func chFFT4_neon_sgg(buf []byte, dist int, a, b, c uint32, tbl *chTables)
 
 //go:noescape
-func chFFT4_neon_ggg(buf []byte, dist int, a, b, c uint32, tbl *[256][32]uint8)
+func chFFT4_neon_ggg(buf []byte, dist int, a, b, c uint32, tbl *chTables)
 
 //go:noescape
-func chFFT4_neon_zzs(buf []byte, dist int, a, b, c uint32, tbl *[256][32]uint8)
+func chFFT4_neon_zzs(buf []byte, dist int, a, b, c uint32, tbl *chTables)
 
 //go:noescape
-func chIFFT4_neon_sss(buf []byte, dist int, a, b, c uint32, tbl *[256][32]uint8)
+func chIFFT4_neon_sss(buf []byte, dist int, a, b, c uint32, tbl *chTables)
 
 //go:noescape
-func chIFFT4_neon_sgg(buf []byte, dist int, a, b, c uint32, tbl *[256][32]uint8)
+func chIFFT4_neon_sgg(buf []byte, dist int, a, b, c uint32, tbl *chTables)
 
 //go:noescape
-func chIFFT4_neon_ggg(buf []byte, dist int, a, b, c uint32, tbl *[256][32]uint8)
+func chIFFT4_neon_ggg(buf []byte, dist int, a, b, c uint32, tbl *chTables)
 
 //go:noescape
-func chIFFT4_neon_zzs(buf []byte, dist int, a, b, c uint32, tbl *[256][32]uint8)
+func chIFFT4_neon_zzs(buf []byte, dist int, a, b, c uint32, tbl *chTables)
 
 func chMulSlice(dst, src []byte, t *chTwiddle, o *options) {
 	if !o.useNEON {
