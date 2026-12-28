@@ -285,6 +285,7 @@ func readShards(dst [][]byte, in []io.Reader) error {
 		panic("internal error: in and dst size do not match")
 	}
 	size := -1
+	full := false
 	for i := range in {
 		if in[i] == nil {
 			dst[i] = dst[i][:0]
@@ -304,10 +305,15 @@ func readShards(dst [][]byte, in []io.Reader) error {
 			}
 			dst[i] = dst[i][0:n]
 		case nil:
-			continue
+			full = true
 		default:
 			return StreamReadError{Err: err, Stream: i}
 		}
+	}
+	// A shard that ended inside this block while another filled it
+	// means the shard sizes do not match.
+	if full && size >= 0 {
+		return ErrShardSize
 	}
 	if size == 0 {
 		return io.EOF
@@ -368,6 +374,7 @@ func cReadShards(dst [][]byte, in []io.Reader) error {
 	wg.Wait()
 	close(res)
 	size := -1
+	full := false
 	for r := range res {
 		switch r.err {
 		case io.ErrUnexpectedEOF, io.EOF:
@@ -379,9 +386,13 @@ func cReadShards(dst [][]byte, in []io.Reader) error {
 			}
 			dst[r.n] = dst[r.n][0:r.size]
 		case nil:
+			full = true
 		default:
 			return StreamReadError{Err: r.err, Stream: r.n}
 		}
+	}
+	if full && size >= 0 {
+		return ErrShardSize
 	}
 	if size == 0 {
 		return io.EOF

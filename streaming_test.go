@@ -797,3 +797,29 @@ func TestNewStream(t *testing.T) {
 		}
 	}
 }
+
+func TestStreamReconstructMismatchedShardSize(t *testing.T) {
+	for _, concurrent := range []bool{false, true} {
+		var enc StreamEncoder
+		var err error
+		if concurrent {
+			enc, err = NewStreamC(2, 1, true, true, WithStreamBlockSize(4))
+		} else {
+			enc, err = NewStream(2, 1, WithStreamBlockSize(4))
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The second data shard ends inside the first block while the
+		// other shards fill it, so the shard sizes do not match.
+		valid := []io.Reader{
+			bytes.NewReader([]byte("abcd")),
+			bytes.NewReader([]byte("xy")),
+			bytes.NewReader([]byte("wxyz")),
+		}
+		fill := make([]io.Writer, 3)
+		if err := enc.Reconstruct(valid, fill); err != ErrShardSize {
+			t.Errorf("concurrent=%v: expected %v, got %v", concurrent, ErrShardSize, err)
+		}
+	}
+}
