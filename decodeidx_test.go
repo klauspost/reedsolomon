@@ -919,6 +919,48 @@ func TestDecodeIdx_ExcessValidShards(t *testing.T) {
 	})
 }
 
+// The 10-output and 1-output kernels can process different multiples of bytes.
+// DecodeIdx must accumulate the tail exactly once for both groups.
+func TestDecodeIdx_MixedOutputBlocks(t *testing.T) {
+	const n, size = 11, 1000
+	shards := AllocAligned(2*n, size)
+	ref, err := New(n, n, isaSets...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range n {
+		fillRandom(shards[i], int64(i))
+	}
+	if err := ref.Encode(shards); err != nil {
+		t.Fatal(err)
+	}
+	input := make([][]byte, 2*n)
+	expect := make([]bool, 2*n)
+	for i := n; i < 2*n; i++ {
+		input[i], expect[i] = shards[i], true
+	}
+	for _, opts := range withISA(isaLadder()) {
+		for _, g := range []int{1, 4} {
+			enc, err := New(n, n, append(opts, WithMaxGoroutines(g), WithMinSplitSize(64))...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			dst := make([][]byte, 2*n)
+			copy(dst, AllocAligned(n, size))
+			r := enc.(*reedSolomon)
+			if err := r.DecodeIdx(dst, expect, input); err != nil {
+				t.Fatal(err)
+			}
+			for i := range n {
+				if !bytes.Equal(dst[i], shards[i]) {
+					t.Errorf("%s, %d goroutines: decoded shard %d differs from original", r.o.cpuOptions(), g, i)
+					break
+				}
+			}
+		}
+	}
+}
+
 func BenchmarkDecodeIdx10x2x1M(b *testing.B) {
 	benchmarkDecodeIdx(b, 10, 2, 1024*1024)
 }

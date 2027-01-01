@@ -915,6 +915,16 @@ func (r *reedSolomon) Verify(shards [][]byte) (bool, error) {
 	return r.checkSomeShards(r.parity, shards[:r.dataShards], toCheck[:r.parityShards], len(shards[0])), nil
 }
 
+// AVX2 and SVE process 64-byte blocks for 1-3 outputs and 32-byte blocks
+// otherwise. When both occur, stop all tiles at the same byte so the
+// shared tail doesn't XOR the last 32 bytes of a full tile twice.
+func codeGenStop(start, stop, outputs int) int {
+	if last := outputs % codeGenMaxOutputs; outputs > codeGenMaxOutputs && last > 0 && last <= 3 {
+		return stop - (stop-start)%64
+	}
+	return stop
+}
+
 // Multiplies a subset of rows from a coding matrix by a full set of
 // input totalShards to produce some output totalShards.
 // 'matrixRows' is The rows from the matrix to use.
@@ -965,6 +975,7 @@ func (r *reedSolomon) codeSomeShards(matrixRows, inputs, outputs [][]byte, byteC
 			inIdx := 0
 			m := r.getTmpSlice()
 			defer r.putTmpSlice(m)
+			stop := codeGenStop(0, byteCount, len(outputs))
 			ins := inputs
 			for len(ins) > 0 {
 				inPer := ins
@@ -988,9 +999,9 @@ func (r *reedSolomon) codeSomeShards(matrixRows, inputs, outputs [][]byte, byteC
 					} else {
 						m = genCodeGenMatrix(matrixRows[outIdx:], len(inPer), inIdx, len(outPer), r.o.vectorLength, m)
 						if inIdx == 0 && clear {
-							start = (*galMulGen)(m, inPer, outPer, 0, byteCount)
+							start = (*galMulGen)(m, inPer, outPer, 0, stop)
 						} else {
-							start = (*galMulGenXor)(m, inPer, outPer, 0, byteCount)
+							start = (*galMulGenXor)(m, inPer, outPer, 0, stop)
 						}
 					}
 					outIdx += len(outPer)
@@ -1223,12 +1234,13 @@ func (r *reedSolomon) codeSomeShardsAVXP(matrixRows, inputs, outputs [][]byte, b
 		for lstart < stop {
 			if galMulGen != nil && galMulGenXor != nil && lstop-lstart >= minCodeGenSize {
 				// Execute plan...
+				genStop := codeGenStop(lstart, lstop, len(outputs))
 				var n int
 				for _, p := range plan {
 					if p.first {
-						n = (*galMulGen)(p.m, p.input, p.output, lstart, lstop)
+						n = (*galMulGen)(p.m, p.input, p.output, lstart, genStop)
 					} else {
-						n = (*galMulGenXor)(p.m, p.input, p.output, lstart, lstop)
+						n = (*galMulGenXor)(p.m, p.input, p.output, lstart, genStop)
 					}
 				}
 				lstart += n
