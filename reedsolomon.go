@@ -1585,18 +1585,14 @@ func (r *reedSolomon) DecodeIdx(dst [][]byte, expectInput []bool, input [][]byte
 		return errors.Join(ErrTooFewShards, fmt.Errorf("%d valid shards marked in expectInput, need at least %d", len(validIndices), r.dataShards))
 	}
 
-	// Get the inverted matrix for decoding
-	dataDecodeMatrix, err := r.getDecodeMatrix(validIndices, invalidIndices)
-	if err != nil {
-		return err
-	}
-
 	// Verify shard sizes are consistent.
 	// Tracked separately from the size, so a zero-length input cannot pass as "unset".
 	shardSize := 0
 	sizeKnown := false
+	hasInput := false
 	for i := range input {
 		if input[i] != nil {
+			hasInput = true
 			if !sizeKnown {
 				shardSize, sizeKnown = len(input[i]), true
 			} else if len(input[i]) != shardSize {
@@ -1604,16 +1600,31 @@ func (r *reedSolomon) DecodeIdx(dst [][]byte, expectInput []bool, input [][]byte
 			}
 		}
 	}
+	hasOutput := false
 	for i := range dst {
 		if dst[i] != nil {
-			if len(dst[i]) != shardSize {
+			hasOutput = true
+			if !sizeKnown {
+				shardSize, sizeKnown = len(dst[i]), true
+			} else if len(dst[i]) != shardSize {
 				return errors.Join(ErrInvalidShardSize, fmt.Errorf("dst[%d] size %d != expected size %d", i, len(dst[i]), shardSize))
 			}
 		}
 	}
 
+	// If no outputs are requested or no inputs are provided in this call, nothing to do.
+	// Checking this before getDecodeMatrix also handles parityShards == 0, where r.m is nil.
+	if !hasOutput || !hasInput {
+		return nil
+	}
+
+	// Get the inverted matrix for decoding
+	dataDecodeMatrix, err := r.getDecodeMatrix(validIndices, invalidIndices)
+	if err != nil {
+		return err
+	}
+
 	// Build matrix rows and output arrays for codeSomeShards
-	outputCount := 0
 	outputs := make([][]byte, 0, r.totalShards)
 	matrixRows := make([][]byte, 0, r.totalShards)
 
@@ -1639,11 +1650,6 @@ func (r *reedSolomon) DecodeIdx(dst [][]byte, expectInput []bool, input [][]byte
 			}
 		}
 		matrixRows = append(matrixRows, row)
-		outputCount++
-	}
-
-	if outputCount == 0 {
-		return nil
 	}
 
 	// Build input array from available shards
@@ -1655,11 +1661,6 @@ func (r *reedSolomon) DecodeIdx(dst [][]byte, expectInput []bool, input [][]byte
 			inputs = append(inputs, input[inputIdx])
 			actualInputIndices = append(actualInputIndices, col)
 		}
-	}
-
-	// If no inputs are provided in this call, nothing to do
-	if len(inputs) == 0 {
-		return nil
 	}
 
 	// Adjust matrix rows to only include columns for available inputs

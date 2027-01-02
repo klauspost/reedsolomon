@@ -919,6 +919,118 @@ func TestDecodeIdx_ExcessValidShards(t *testing.T) {
 	})
 }
 
+// TestDecodeIdx_ZeroParity verifies DecodeIdx does not panic on a zero-parity
+// encoder where the coding matrix and inversion tree are uninitialized.
+func TestDecodeIdx_ZeroParity(t *testing.T) {
+	enc, err := New(4, 0, testOptions()...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := enc.(*reedSolomon)
+
+	expect := []bool{true, true, true, true}
+	dst := make([][]byte, 4)
+	input := make([][]byte, 4)
+	for i := range input {
+		input[i] = make([]byte, 64)
+		fillRandom(input[i])
+	}
+
+	if err := r.DecodeIdx(dst, expect, input); err != nil {
+		t.Fatalf("DecodeIdx with parityShards=0: unexpected error: %v", err)
+	}
+
+	// Mismatched input sizes must still be rejected.
+	badInput := make([][]byte, 4)
+	badInput[0] = make([]byte, 64)
+	badInput[1] = make([]byte, 32)
+	if err := r.DecodeIdx(dst, expect, badInput); !errors.Is(err, ErrInvalidShardSize) {
+		t.Fatalf("want ErrInvalidShardSize, got %v", err)
+	}
+
+	// Too few expected inputs must still be rejected.
+	tooFew := []bool{true, true, true, false}
+	if err := r.DecodeIdx(dst, tooFew, make([][]byte, 4)); !errors.Is(err, ErrTooFewShards) {
+		t.Fatalf("want ErrTooFewShards, got %v", err)
+	}
+
+	// Merge mode must continue to work with zero parity shards.
+	mergeDst := make([][]byte, 4)
+	mergeIn := make([][]byte, 4)
+	mergeDst[0] = []byte{1, 2, 3, 4}
+	mergeIn[0] = []byte{5, 6, 7, 8}
+	if err := r.DecodeIdx(mergeDst, nil, mergeIn); err != nil {
+		t.Fatalf("merge mode with parityShards=0: %v", err)
+	}
+	if !bytes.Equal(mergeDst[0], []byte{1 ^ 5, 2 ^ 6, 3 ^ 7, 4 ^ 8}) {
+		t.Fatalf("merge mode mismatch: got %v", mergeDst[0])
+	}
+}
+
+// TestDecodeIdx_NoInputsProvided verifies DecodeIdx treats a call with all-nil
+// inputs as a no-op while still rejecting mismatched destination sizes and
+// present-but-empty inputs.
+func TestDecodeIdx_NoInputsProvided(t *testing.T) {
+	enc, err := New(5, 3, testOptions()...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := enc.(*reedSolomon)
+
+	const shardSize = 128
+	shards := make([][]byte, 8)
+	for i := range shards {
+		shards[i] = make([]byte, shardSize)
+	}
+	for i := range 5 {
+		fillRandom(shards[i])
+	}
+	if err := enc.Encode(shards); err != nil {
+		t.Fatal(err)
+	}
+
+	expect := []bool{false, true, true, true, true, true, false, false}
+	dst := make([][]byte, 8)
+	dst[0] = make([]byte, shardSize)
+	dst[6] = make([]byte, shardSize)
+
+	// No inputs in this batch: must succeed as a no-op and leave dst zeroed.
+	if err := r.DecodeIdx(dst, expect, make([][]byte, 8)); err != nil {
+		t.Fatalf("DecodeIdx with no inputs: unexpected error: %v", err)
+	}
+	zero := make([]byte, shardSize)
+	if !bytes.Equal(dst[0], zero) || !bytes.Equal(dst[6], zero) {
+		t.Fatal("dst was modified when no inputs were provided")
+	}
+
+	// Mismatched dst sizes must still fail even when no inputs are provided.
+	badDst := make([][]byte, 8)
+	badDst[0] = make([]byte, shardSize)
+	badDst[6] = make([]byte, shardSize/2)
+	if err := r.DecodeIdx(badDst, expect, make([][]byte, 8)); !errors.Is(err, ErrInvalidShardSize) {
+		t.Fatalf("mismatched dst with no inputs: want ErrInvalidShardSize, got %v", err)
+	}
+
+	// Present-but-empty input must still fail against non-empty dst.
+	emptyIn := make([][]byte, 8)
+	emptyIn[1] = []byte{}
+	if err := r.DecodeIdx(dst, expect, emptyIn); !errors.Is(err, ErrInvalidShardSize) {
+		t.Fatalf("empty input with non-empty dst: want ErrInvalidShardSize, got %v", err)
+	}
+
+	// Subsequent call with actual inputs must still reconstruct properly.
+	input := make([][]byte, 8)
+	for i := 1; i <= 5; i++ {
+		input[i] = shards[i]
+	}
+	if err := r.DecodeIdx(dst, expect, input); err != nil {
+		t.Fatalf("subsequent DecodeIdx failed: %v", err)
+	}
+	if !bytes.Equal(dst[0], shards[0]) || !bytes.Equal(dst[6], shards[6]) {
+		t.Fatal("reconstructed shards do not match originals")
+	}
+}
+
 func BenchmarkDecodeIdx10x2x1M(b *testing.B) {
 	benchmarkDecodeIdx(b, 10, 2, 1024*1024)
 }
